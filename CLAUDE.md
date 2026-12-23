@@ -130,6 +130,10 @@ is identical regardless of an environment's offset. Only env index 0 draws the H
 
 ## Where new code goes
 
+`docs/extending.md` has a recipe for each kind of addition: block type, observation channel,
+action, reward term and game rule. Read it before adding one, and keep it correct when the
+design changes. The rules behind it:
+
 - Game scripts go in the folder of `src/` that matches their job. When you move one, move its
   `.uid` file with it and update the `res://` paths that name it.
 - A rule that can be decided from grid cells alone belongs in `Board`, with a check in

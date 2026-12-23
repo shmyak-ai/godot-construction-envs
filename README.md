@@ -16,7 +16,8 @@ cubes and agent), so one process is already a vectorized environment of size N.
 - Observation: a `6 × 25 × 25` uint8 top-down image (`map_2d`).
 - Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
 
-The game scripts are in `src/`. See `CLAUDE.md` for the code architecture.
+The game scripts are in `src/`. See `CLAUDE.md` for the code
+architecture and `docs/extending.md` for how to add blocks, actions, rewards and rules.
 
 ## Installing the addons
 
