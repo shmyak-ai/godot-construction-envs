@@ -1,14 +1,17 @@
 extends CanvasLayer
 ## On-screen text for one environment: the selected block, the cursor, the state
-## of the game and the controls. Only reads the BuildSystem.
+## of the game, the seed of the map and the controls. Only reads the game.
 
 const BlockSpec := preload("res://src/building/block_spec.gd")
 
-var bs: Node      # BuildSystem, set before this node enters the tree
+# Set before this node enters the tree.
+var bs: Node      # BuildSystem
+var world: Node   # BridgeEnvironment
 
 var _type: Label
 var _cursor: Label
 var _status: Label
+var _seed: Label
 
 func _ready() -> void:
 	var box := VBoxContainer.new()
@@ -17,6 +20,7 @@ func _ready() -> void:
 	_type = _new_label(box)
 	_cursor = _new_label(box)
 	_status = _new_label(box)
+	_seed = _new_label(box)
 	var controls := _new_label(box)
 	controls.text = "Move: WASD  E/Q  (Shift=fast)   Look: hold Right Mouse\nCursor: Arrows   Tab: switch block   Enter: place   R: restart"
 	bs.changed.connect(_refresh)
@@ -31,6 +35,7 @@ func _new_label(parent: Node) -> Label:
 	return l
 
 func _refresh() -> void:
+	_seed.text = "Map seed: %d" % world.map_seed
 	var spec: BlockSpec = bs.BLOCKS[bs.current_block_type()]
 	var dims: Array[String] = []
 	for length in [spec.size.x, spec.size.y, spec.size.z]:

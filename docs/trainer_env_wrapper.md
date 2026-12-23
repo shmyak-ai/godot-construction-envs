@@ -45,6 +45,7 @@ the Bridge process connects out to it. Launch the exported binary
 | `--speedup=<S>` | `sync.gd` | Multiplies physics tick rate + time scale (faster collection). |
 | `--action_repeat=<R>` | `sync.gd` | Apply each action for R physics frames (default 1 in Bridge). |
 | `--env_seed=<seed>` | `sync.gd` | RNG seed for terrain / cube placement. |
+| `--map_seed=<seed>` | `voxel_terrain.gd` | The same map in every environment and episode. Leave it out for training. |
 | `--headless` | engine | Run with no window. |
 | `--disable-render-loop` | engine | Skip rendering (training). |
 

@@ -23,6 +23,11 @@ const Board := preload("res://src/building/board.gd")
 # environments don't stack N overlapping HUDs on screen.
 var env_index := 0
 
+## Seed of every map of this environment, or -1 for a new random map each time.
+var fixed_map_seed := -1
+## Seed of the current map. The same seed gives the same terrain and cube positions.
+var map_seed := 0
+
 # Column heights, filled in while building the terrain so the cubes know how
 # high the surface is at any grid cell. _heights[x][z] = top height in meters.
 var _heights: Array = []
@@ -71,12 +76,14 @@ func setup() -> void:
 		var hud: CanvasLayer = load("res://src/player/hud.gd").new()
 		hud.name = "HUD"
 		hud.bs = _build_system
+		hud.world = self
 		add_child(hud)
 
 ## (Re)build the terrain and place the cubes. Called on start and on every
 ## episode reset, so each episode trains on a fresh river and cube positions.
 func generate_world() -> void:
 	_clear_world()
+	map_seed = fixed_map_seed if fixed_map_seed >= 0 else randi()
 	_make_heights()
 	_choose_cube_cells()
 	_build_terrain()
@@ -98,7 +105,7 @@ func _make_heights() -> void:
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_PERLIN
 	noise.frequency = NOISE_FREQ
-	noise.seed = randi()  # a fresh river each run
+	noise.seed = map_seed
 
 	_heights = []
 	for x in GRID:
@@ -168,11 +175,13 @@ func _build_terrain() -> void:
 ## banks are level, so a flat bridge can connect the cubes. The deck is one support above
 ## the banks.
 func _choose_cube_cells() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = map_seed
 	var deck := BANK_HEIGHT + 1
-	blue_cell = Vector3i(0, deck, randi() % GRID)
+	blue_cell = Vector3i(0, deck, rng.randi() % GRID)
 	while _heights[blue_cell.x + 1][blue_cell.z] == BANK_HEIGHT:
 		blue_cell.x += 1
-	red_cell = Vector3i(GRID - 1, deck, randi() % GRID)
+	red_cell = Vector3i(GRID - 1, deck, rng.randi() % GRID)
 	while _heights[red_cell.x - 1][red_cell.z] == BANK_HEIGHT:
 		red_cell.x -= 1
 

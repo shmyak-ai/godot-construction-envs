@@ -18,6 +18,9 @@ func _run() -> void:
 	var env := _make_env(0)
 	var bs: Node = env.get_node("BuildSystem")
 	var hud: Node = env.get_node("HUD")
+	_check(hud._seed.text.contains(str(env.map_seed)), true, "the HUD shows the seed of the map")
+	bs.get_node("RLAgent").reset()
+	_check(hud._seed.text.contains(str(env.map_seed)), true, "and of the next map")
 	_flatten_terrain(bs)
 	var start: Vector3i = bs.board.blue_cell
 	_check(bs.cursor_cell(), start, "the cursor starts at the blue cube")

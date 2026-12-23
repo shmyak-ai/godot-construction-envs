@@ -2,7 +2,8 @@
 # Play the game by keyboard on a virtual display that a VNC viewer can show.
 # Sets CONTROL_MODE to HUMAN for the session and to TRAINING when it ends.
 # With --watch it opens only the display, in which Claude Code starts and plays a game.
-# Usage: scripts/play.sh [--watch] [WIDTHxHEIGHT]    (Ctrl+C to stop)
+# --map_seed plays the map with that seed, which the game shows on screen, again.
+# Usage: scripts/play.sh [--watch | --map_seed=SEED] [WIDTHxHEIGHT]    (Ctrl+C to stop)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # A shell started by "ssh <host> <command>" may not have this directory in PATH.
@@ -11,10 +12,11 @@ PATH="$HOME/.local/bin:$PATH"
 DISPLAY_NUM=79
 PORT=5979
 WATCH=
-if [ "${1:-}" = --watch ]; then
-	WATCH=1
-	shift
-fi
+MAP_SEED=
+case "${1:-}" in
+	--watch) WATCH=1; shift ;;
+	--map_seed=*) MAP_SEED=$1; shift ;;
+esac
 SIZE=${1:-2880x1800}
 
 set_mode() {
@@ -47,5 +49,5 @@ if [ "$WATCH" ]; then
 	exit
 fi
 # In the background, so that the traps run at once instead of after the game exits.
-DISPLAY=":$DISPLAY_NUM" godot --path . --resolution "$SIZE" &
+DISPLAY=":$DISPLAY_NUM" godot --path . --resolution "$SIZE" ${MAP_SEED:+-- "$MAP_SEED"} &
 wait $!

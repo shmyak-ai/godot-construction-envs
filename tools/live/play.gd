@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --moves_file=<path>
 ##
-## Every game has a new random map. The game plays the moves that are appended to
+## Every game has a new random map, unless --map_seed=<seed> is given. The game plays the moves that are appended to
 ## the file while it runs, until the file contains q (quit).
 ##
 ## Moves: l r u d = cursor -x +x -z +z, t = switch block type, p = place.

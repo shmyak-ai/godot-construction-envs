@@ -38,6 +38,7 @@ func _setup_rl() -> void:
 		var env := EnvScene.new()
 		env.name = "Env%d" % i
 		env.env_index = i
+		env.fixed_map_seed = _map_seed()
 		# Spread environments out in X/Z only (Y is shared with the fall plane).
 		var col := i % cols
 		var row := i / cols
@@ -59,6 +60,13 @@ func _env_count() -> int:
 		if arg.begins_with("--n_envs="):
 			return maxi(1, arg.split("=")[1].to_int())
 	return NUM_ENVS
+
+## The seed from the --map_seed=<seed> launch argument, to play that map again, or -1.
+func _map_seed() -> int:
+	for arg in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if arg.begins_with("--map_seed="):
+			return arg.split("=")[1].to_int()
+	return -1
 
 ## Footprint of one environment in meters (its GRID), for the layout stride.
 func environment_size() -> int:

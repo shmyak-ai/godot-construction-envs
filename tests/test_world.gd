@@ -27,9 +27,23 @@ func _initialize() -> void:
 		_check(board.has_route(BridgeEnv.VALLEY_STACK), true, "a bridge is possible")
 		_check(board.has_route(BridgeEnv.VALLEY_STACK - 1), false, "there is no shallower way across")
 		_check_river(env)
+	_check_seed(env)
 	env.free()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+## A seed gives the same map again, whatever was generated before.
+func _check_seed(env: Node) -> void:
+	env.generate_world()
+	var map := [env._heights, env.blue_cell, env.red_cell]
+	var map_seed: int = env.map_seed
+	env.generate_world()
+	_check([env._heights, env.blue_cell, env.red_cell] != map, true, "a new map each time")
+	env.fixed_map_seed = map_seed
+	for i in 2:
+		env.generate_world()
+		_check(env.map_seed, map_seed, "the fixed seed is used")
+		_check([env._heights, env.blue_cell, env.red_cell] == map, true, "the same map again")
 
 ## Level banks along both sides, nothing higher, and a river of the full depth between
 ## the cubes.

@@ -73,6 +73,10 @@ run mode is the `CONTROL_MODE` variable at the top of `src/voxel_terrain.gd`:
 - `Sync.ControlModes.TRAINING` (default) — connect to a Python trainer over TCP
   (port `11008`). With no trainer listening it falls back to human controls.
 
+The screen shows the seed of the current map. To play that map again, launch the game with
+`-- --map_seed=<seed>`, or use `scripts/play.sh --map_seed=<seed>`. **R** then restarts on the
+same map. The seed brings back the map, not the moves.
+
 The in-process environment count is `NUM_ENVS` (default 4), overridable at launch
 with `--n_envs=<N>`.
 

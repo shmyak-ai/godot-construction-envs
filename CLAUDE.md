@@ -94,7 +94,8 @@ tools/live/                lets Claude play a game while the user watches, not e
   environment. Generates the GRID×GRID terrain, a river along z between two flat banks (a
   `MultiMeshInstance3D` plus a matching `StaticBody3D` of per-column box colliders). Every way
   across needs a stack of `VALLEY_STACK` supports. Puts one anchor cube on each bank at the river,
-  and creates this env's `BuildSystem` + `RLAgent`. `generate_world()` is the per-episode reset;
+  and creates this env's `BuildSystem` + `RLAgent`. `map_seed` decides the whole map: random for
+  each map, or fixed with `--map_seed=<seed>`. `generate_world()` is the per-episode reset;
   all children inherit this node's offset transform.
 
 - **`src/building/board.gd`** (`RefCounted`, no nodes) — the grid state and every rule that
@@ -130,7 +131,7 @@ tools/live/                lets Claude play a game while the user watches, not e
 - **`src/player/human_input.gd`** (`Node`) — turns keys into calls of the `BuildSystem` methods.
   R reloads the scene once a game has ended.
 
-- **`src/player/hud.gd`** (`CanvasLayer`) — the on-screen text. Redraws on `BuildSystem.changed`.
+- **`src/player/hud.gd`** (`CanvasLayer`) — the on-screen text, with the seed of the map. Redraws on `BuildSystem.changed`.
 
 - **`src/player/fly_camera.gd`** (`Camera3D`) — spectator camera (WASD/EQ move, hold RMB to look).
 
@@ -207,7 +208,7 @@ of the script. `docs/trainer_env_wrapper.md` (Section 5) explains the observatio
    `play_remote.sh <ssh-host> --watch` on their own computer, and wait. At this machine without
    SSH, `scripts/play.sh --watch` opens the same display for a VNC viewer.
 2. Start the live game as a background task, with an empty moves file in a temporary folder. Every
-   game has a new random map:
+   game has a new random map, unless you add `--map_seed=<seed>` because the user wants a map again:
 
    ```bash
    DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --moves_file=<file>

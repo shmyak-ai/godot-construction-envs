@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Run on your own computer: starts the game on the remote machine over SSH and
 # opens it in a VNC viewer. Closing the viewer stops the game.
-# Usage: play_remote.sh <ssh-host> [WIDTHxHEIGHT]    (a Host name from ~/.ssh/config)
+# Usage: play_remote.sh <ssh-host> [--watch | --map_seed=SEED] [WIDTHxHEIGHT]    (a Host name from ~/.ssh/config)
 set -euo pipefail
 
-host=${1:?Usage: play_remote.sh <ssh-host> [WIDTHxHEIGHT]}
-size=${2:-}
+host=${1:?Usage: play_remote.sh <ssh-host> [--watch | --map_seed=SEED] [WIDTHxHEIGHT]}
+options=${*:2}    # for play.sh
 PORT=5979
 
 # -tt gives the remote script a terminal, so it is stopped when the connection closes.
 ssh -tt -o ExitOnForwardFailure=yes -L "$PORT:localhost:$PORT" "$host" \
-	"~/src/Bridge/scripts/play.sh $size" </dev/null &
+	"~/src/Bridge/scripts/play.sh $options" </dev/null &
 connection=$!
 trap 'kill "$connection" 2>/dev/null || true' EXIT
 trap 'exit 130' INT TERM HUP
