@@ -5,14 +5,13 @@ extends RefCounted
 ##
 ## Cells are integer Vector3i (x, y, z), y being the height in voxels.
 
-enum BlockType { PLATE, SUPPORT }
+const BlockSpec := preload("res://building/block_spec.gd")
 
 var heights: Array = []          # heights[x][z] = terrain column height
 var blue_cell := Vector3i.ZERO   # cell occupied by the blue cube
 var red_cell := Vector3i.ZERO    # cell occupied by the red cube
 
-var plate_cells := {}     # Vector3i -> true
-var support_cells := {}   # Vector3i -> true
+var blocks: Dictionary[Vector3i, BlockSpec] = {}   # placed blocks by cell
 
 ## Set the terrain and cube cells. Placed blocks are kept; see clear_blocks().
 func set_world(p_heights: Array, p_blue_cell: Vector3i, p_red_cell: Vector3i) -> void:
@@ -20,15 +19,11 @@ func set_world(p_heights: Array, p_blue_cell: Vector3i, p_red_cell: Vector3i) ->
 	blue_cell = p_blue_cell
 	red_cell = p_red_cell
 
-func add_block(cell: Vector3i, type: BlockType) -> void:
-	if type == BlockType.PLATE:
-		plate_cells[cell] = true
-	else:
-		support_cells[cell] = true
+func add_block(cell: Vector3i, spec: BlockSpec) -> void:
+	blocks[cell] = spec
 
 func clear_blocks() -> void:
-	plate_cells.clear()
-	support_cells.clear()
+	blocks.clear()
 
 # --- Occupancy -------------------------------------------------------------
 
@@ -50,7 +45,7 @@ func resolve(cell: Vector3i) -> Vector3i:
 func is_occupied(cell: Vector3i) -> bool:
 	if _in_anchor_stack(cell, blue_cell) or _in_anchor_stack(cell, red_cell):
 		return true
-	if plate_cells.has(cell) or support_cells.has(cell):
+	if blocks.has(cell):
 		return true
 	if cell.x >= 0 and cell.x < heights.size() and cell.z >= 0 and cell.z < heights.size():
 		var h: int = heights[cell.x][cell.z]
@@ -65,6 +60,8 @@ func _in_anchor_stack(cell: Vector3i, anchor: Vector3i) -> bool:
 		and cell.y >= heights[anchor.x][anchor.z] and cell.y <= anchor.y
 
 # --- Connectivity ----------------------------------------------------------
+
+## In this section a "plate" is any block whose spec has `connects` set.
 
 ## True when an unbroken chain of plates links the two cubes.
 func is_linked() -> bool:
@@ -92,17 +89,20 @@ func compute_gap() -> int:
 func _plates_reachable_from(cube_cell: Vector3i) -> Dictionary:
 	var found := {}
 	var queue := []
-	for cell in plate_cells:
-		if _chebyshev(cell, cube_cell) <= 1:
+	for cell in blocks:
+		if _is_plate(cell) and _chebyshev(cell, cube_cell) <= 1:
 			found[cell] = true
 			queue.append(cell)
 	while not queue.is_empty():
 		var c: Vector3i = queue.pop_back()
 		for nb in _neighbors(c):
-			if plate_cells.has(nb) and not found.has(nb):
+			if _is_plate(nb) and not found.has(nb):
 				found[nb] = true
 				queue.append(nb)
 	return found
+
+func _is_plate(cell: Vector3i) -> bool:
+	return blocks.has(cell) and blocks[cell].connects
 
 func _neighbors(c: Vector3i) -> Array:
 	var result := []

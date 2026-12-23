@@ -54,7 +54,7 @@ alters it, update `docs/trainer_env_wrapper.md` and tell the user.
 
 ## Architecture
 
-Six project scripts (everything else under `addons/` is third-party — `godot_ai` MCP
+Seven project scripts (everything else under `addons/` is third-party — `godot_ai` MCP
 tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the rest:
 
 - **`voxel_terrain.gd`** (`Node3D`, the main scene root) — orchestrator. Sets up the one
@@ -71,6 +71,11 @@ tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the 
 - **`building/board.gd`** (`RefCounted`, no nodes) — the grid state and every rule that needs
   no physics: filled cells, where a block lands (`resolve`), whether plates link the cubes
   (`is_linked`), and the reward distance (`compute_gap`). Each `BuildSystem` owns one as `board`.
+
+- **`building/block_spec.gd`** (`Resource`) — describes one block type: name, size, color,
+  whether it `connects` the cubes, and its observation channel. The types are the
+  `building/blocks/*.tres` files listed in `build_system.gd::BLOCKS`. No other code names a
+  block type.
 
 - **`build_system.gd`** (`Node3D`) — the game around the board, and the RL observation. Owns
   the grid cursor, ghost preview, placement of the physics bodies, and win/lose detection

@@ -5,18 +5,19 @@ extends Node3D
 ## placed block falls or topples = collapse).
 
 const Board := preload("res://building/board.gd")
-const BlockType := Board.BlockType
+const BlockSpec := preload("res://building/block_spec.gd")
+
+## The block types a player can choose, in the order that toggle_type() cycles.
+const BLOCKS: Array[BlockSpec] = [
+	preload("res://building/blocks/plate.tres"),
+	preload("res://building/blocks/support.tres"),
+]
 
 # --- Set by environment.gd before this node enters the tree ---
 var board := Board.new()         # grid state and rules (terrain, cubes, blocks)
 var show_hud := true             # only one env draws the on-screen HUD overlay
 
 enum GameState { BUILDING, WON, COLLAPSED }
-
-const PLATE_SIZE := Vector3(1.0, 0.1, 1.0)
-const SUPPORT_SIZE := Vector3(0.1, 1.0, 0.1)
-const PLATE_COLOR := Color(0.85, 0.80, 0.20)
-const SUPPORT_COLOR := Color(0.60, 0.40, 0.20)
 
 const FAIL_Y := -3.0          # below this = block fell off the world
 const COLLAPSE_DIST := 1.0    # moved this far from where placed = toppled
@@ -33,7 +34,7 @@ const IMG_CHANNELS := 6        # terrain, cubes, supports, slabs, cursor, block 
 const HEIGHT_UNIT := 0.1       # discretization: 1 byte = 0.1 m (max 25.5 m)
 
 var _cursor := Vector3i.ZERO
-var _current: int = BlockType.PLATE
+var _current := 0          # index in BLOCKS of the selected type
 var _state: int = GameState.BUILDING
 var _stable_timer := 0.0
 
@@ -68,8 +69,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_UP: _cursor.z -= 1
 		KEY_DOWN: _cursor.z += 1
 		KEY_TAB:
-			_current = BlockType.SUPPORT if _current == BlockType.PLATE else BlockType.PLATE
-			(_ghost.mesh as BoxMesh).size = _size_for(_current)
+			toggle_type()
 		KEY_ENTER, KEY_KP_ENTER:
 			_place()
 	_update_hud()
@@ -78,8 +78,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _place() -> void:
 	var cell := board.resolve(_cursor)
-	var type := _current
-	var size := _size_for(type)
+	var spec := BLOCKS[_current]
 
 	var body := RigidBody3D.new()
 	var phys := PhysicsMaterial.new()
@@ -87,34 +86,30 @@ func _place() -> void:
 	body.physics_material_override = phys
 
 	var mesh := BoxMesh.new()
-	mesh.size = size
+	mesh.size = spec.size
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = PLATE_COLOR if type == BlockType.PLATE else SUPPORT_COLOR
+	mat.albedo_color = spec.color
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
 	body.add_child(mi)
 
 	var shape := BoxShape3D.new()
-	shape.size = size
+	shape.size = spec.size
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	body.add_child(cs)
 
-	var pos := _world_pos(cell, type)
+	var pos := _world_pos(cell, spec)
 	body.position = pos
 	add_child(body)
 
 	_blocks.append({"node": body, "spawn": pos})
-	board.add_block(cell, type)
+	board.add_block(cell, spec)
 
-func _size_for(type: int) -> Vector3:
-	return PLATE_SIZE if type == BlockType.PLATE else SUPPORT_SIZE
-
-func _world_pos(cell: Vector3i, type: int) -> Vector3:
-	# Plate sits at the floor of its cell; support fills the cell.
-	var y := float(cell.y) + (0.05 if type == BlockType.PLATE else 0.5)
-	return Vector3(cell.x + 0.5, y, cell.z + 0.5)
+## Center of a block that stands on the floor of its cell.
+func _world_pos(cell: Vector3i, spec: BlockSpec) -> Vector3:
+	return Vector3(cell.x + 0.5, cell.y + spec.size.y / 2.0, cell.z + 0.5)
 
 # --- Win / lose ------------------------------------------------------------
 
@@ -124,7 +119,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# Positions are kept local to this BuildSystem so they stay correct when the
 	# environment is placed at an X/Z offset (one of many in the same scene).
-	_ghost.position = _world_pos(board.resolve(_cursor), _current)
+	_ghost.position = _world_pos(board.resolve(_cursor), BLOCKS[_current])
 
 	for b in _blocks:
 		var node: RigidBody3D = b["node"]
@@ -154,7 +149,7 @@ func _set_state(state: int) -> void:
 func _make_ghost() -> void:
 	_ghost = MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = _size_for(_current)
+	mesh.size = BLOCKS[_current].size
 	_ghost.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -185,8 +180,11 @@ func _new_label(parent: Node) -> Label:
 func _update_hud() -> void:
 	if not show_hud:
 		return
-	var tname := "PLATE (1 x 0.1 x 1)" if _current == BlockType.PLATE else "SUPPORT (0.1 x 1 x 0.1)"
-	_hud_type.text = "Block: " + tname
+	var spec := BLOCKS[_current]
+	var dims: Array[String] = []
+	for length in [spec.size.x, spec.size.y, spec.size.z]:
+		dims.append(String.num(length, 2).trim_suffix(".0"))
+	_hud_type.text = "Block: %s (%s)" % [spec.display_name, " x ".join(dims)]
 	var rc := board.resolve(_cursor)
 	_hud_cursor.text = "Cursor: (%d, %d, %d)  ->  lands at y=%d" % [_cursor.x, _cursor.y, _cursor.z, rc.y]
 	match _state:
@@ -203,8 +201,8 @@ func move_cursor(d: Vector3i) -> void:
 	_update_hud()
 
 func toggle_type() -> void:
-	_current = BlockType.SUPPORT if _current == BlockType.PLATE else BlockType.PLATE
-	(_ghost.mesh as BoxMesh).size = _size_for(_current)
+	_current = (_current + 1) % BLOCKS.size()
+	(_ghost.mesh as BoxMesh).size = BLOCKS[_current].size
 	_update_hud()
 
 func place() -> void:
@@ -250,17 +248,16 @@ func build_obs_image() -> PackedByteArray:
 	# ch1: blue/red cube top surfaces (cube base on its column top, 1 m tall)
 	_set_px(buf, 1, board.blue_cell.x, board.blue_cell.z, _enc(float(board.blue_cell.y) + 1.0))
 	_set_px(buf, 1, board.red_cell.x, board.red_cell.z, _enc(float(board.red_cell.y) + 1.0))
-	# ch2: highest support top per column
-	for cell in board.support_cells:
-		_max_px(buf, 2, cell.x, cell.z, _enc(float(cell.y) + 1.0))
-	# ch3: highest plate top per column
-	for cell in board.plate_cells:
-		_max_px(buf, 3, cell.x, cell.z, _enc(float(cell.y) + PLATE_SIZE.y))
+	# ch2 (supports) and ch3 (plates): highest block top per column
+	for cell in board.blocks:
+		var spec := board.blocks[cell]
+		_max_px(buf, spec.obs_channel, cell.x, cell.z, _enc(cell.y + spec.size.y))
 	# ch4: cursor cell, encoded with the height its next block would land at
 	# (climbs as that column fills); >=1 so the cursor is always visible.
 	_set_px(buf, 4, _cursor.x, _cursor.z, maxi(1, _enc(float(board.resolve(_cursor).y))))
-	# ch5: selected block type as a constant plane (0 = PLATE, 255 = SUPPORT)
-	var type_val := _current * 255
+	# ch5: selected block type as a constant plane, spread evenly over 0..255 in
+	# the order of BLOCKS (0 = plate, 255 = support)
+	var type_val := _current * 255 / (BLOCKS.size() - 1)
 	var base := 5 * IMG_SIZE * IMG_SIZE
 	for i in IMG_SIZE * IMG_SIZE:
 		buf[base + i] = type_val

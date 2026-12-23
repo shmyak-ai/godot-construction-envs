@@ -159,7 +159,7 @@ feature. Channel 5 is categorical, not a height.
 | 2 | supports | `(highest_support.y + 1) × 10` — per-column max | sparse |
 | 3 | plates | `(highest_plate.y + 0.1) × 10` — per-column max | sparse |
 | 4 | cursor | `max(1, resolve(cursor).y × 10)` — height the next block would land at | 1 pixel |
-| 5 | block type | `0` (plate) or `255` (support), filling all 625 pixels | constant plane |
+| 5 | block type | `0` (plate) or `255` (support), filling all 625 pixels; more types would be spread evenly over 0–255 | constant plane |
 
 **Caveats for training on this:**
 
