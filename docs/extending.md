@@ -61,7 +61,7 @@ Example: a half pillar, 0.5 m high.
 The size, color, placement, HUD text and observation follow from the file. Two limits:
 
 - **Heights are multiples of 0.1 m.** A block that `connects` must be exactly 0.1 m high, because
-  `Board` looks for the next plate of the chain one level up or down.
+  `Board` compares only the bottoms of neighbors.
 - **The block type in the vector changes.** It spreads the types evenly over 0 to 1, so with three
   types the support has the value 0.5 instead of 1.
 

@@ -147,11 +147,12 @@ Every action changes the state, except placing while the blocks are not stable:
   does nothing, and `vector[8]` is 0. The other actions work, and the steps count toward the step
   limit.
 
-The bridge is complete when a chain of plates links the cubes. Two plates are linked when they lie
-side by side on the same level, or directly on top of each other. A cube is linked to a plate that
-lies on it, or beside it with its top level with the top of the cube. Plates that touch only at a
-corner don't link, and a support between two plates doesn't link them. To win, the structure must
-then stay still for one second. A block that moves more than 0.1 m from its place is a collapse.
+The bridge is complete when a chain of plates links the cubes. Only plates level with the tops of the
+cubes or higher count, by the height where they were placed. Plates below that height can carry
+others, but never link. Two plates are linked when they lie side by side and their heights differ by
+at most one layer (0.1 m). A cube is linked to a plate beside it that is level with its top or one
+layer higher. So a bridge can rise and fall in steps of one layer. Plates that touch only at a corner
+don't link. To win, the structure must then stay still for one second. A block that moves more than 0.1 m from its place is a collapse.
 
 **Action encoding on the wire.** The `action` field is a list **per agent** of
 action-head dicts: `[{"act": 3}, {"act": 0}, …]` (length N, values are plain
@@ -180,7 +181,7 @@ grid = np.frombuffer(bytes.fromhex(hex_string), dtype=np.uint8).reshape(65, 25, 
 
 A cell is 1 m × 1 m wide and 0.1 m high: a plate fills 1 cell, a support 10. The grid covers the
 whole map, in **local** cells, so an environment's world offset doesn't change it. Its height is
-counted from the deck: a plate of a flat bridge is always in layer 60 (`DECK_LAYER`). Layers 0 to 59
+counted from the deck: a plate level with the cube tops is always in layer 60 (`DECK_LAYER`). Layers 0 to 59
 are below the deck, and layers 61 to 64 are above it. What is higher is not shown.
 
 | value | cell |
@@ -189,8 +190,8 @@ are below the deck, and layers 61 to 64 are above it. What is higher is not show
 | 1 | ground |
 | 2 | cube (blue and red look the same) |
 | 3 | empty, but the next block would fill it: 1 cell for a plate, up to 10 for a support |
-| 4 | plate that a chain of plates links to a cube |
-| 5 | loose plate |
+| 4 | plate that a chain of plates links to a cube (layer 60 or higher) |
+| 5 | any other plate |
 | 6 | support |
 
 **`vector`** is a JSON array of 9 floats:

@@ -17,7 +17,7 @@ case "${1:-}" in
 	--watch) WATCH=1; shift ;;
 	--map_seed=*) MAP_SEED=$1; shift ;;
 esac
-SIZE=${1:-2880x1800}
+SIZE=${1:-3840x2400}
 
 set_mode() {
 	sed -i "s/^var CONTROL_MODE := .*/var CONTROL_MODE := Sync.ControlModes.$1/" src/voxel_terrain.gd

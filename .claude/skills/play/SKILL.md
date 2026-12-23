@@ -38,9 +38,9 @@ removed.
 top of the highest block, cube or ground of the column. The next block can be placed only when every
 block has stayed at or below 0.15 m/s for 0.25 s. The cursor and the block type can change meanwhile.
 
-**Link.** A chain of plates must link the cubes. Two plates are linked when they lie side by side on
-the same level, or directly on top of each other. A cube is linked to a plate that lies on it, or
-beside it with its top level with the top of the cube. Corners don't link.
+**Link.** A chain of plates must link the cubes. Only plates level with the tops of the cubes (layer 60)
+or higher count. Two of them are linked when they lie side by side and at most one layer apart in
+height. A cube is linked to a plate beside it in layer 60 or 61. Corners don't link.
 
 **End.**
 
@@ -69,7 +69,7 @@ layers of 0.1 m from the top down, with x to the right and z down. Equal layers 
 are printed once. Layer 60 is the deck: a plate there is level with the tops of the cubes.
 
 `.` empty, `#` ground, `C` cube, `+` where the next block would go, `=` plate linked to a cube,
-`p` loose plate, `s` support
+`p` any other plate, `s` support
 
 The grid shows where blocks were placed. Only the vector shows whether they moved. Section 5 of
 `docs/trainer_env_wrapper.md` explains each value of the vector.
@@ -92,6 +92,9 @@ The grid shows where blocks were placed. Only the vector shows whether they move
    (`echo "g6,13 2p" >> <file>`). Use `g<x>,<z>` to reach a column, because a forgotten single step
    shifts all moves after it. About a second after each group is played, the output has the new
    observation. Read it before you send the next group.
+   Check its `state` line every time: `building` means that the game goes on, `won` or `collapsed`
+   that it has ended. After a collapse, send no more moves and tell the user at once. If a script
+   sends several groups, it must make this check after each group and stop when the game has ended.
 4. When the game has ended, tell the user the result and the seed. The result stays on screen, so
    leave it there. Before the next game, append `q` to close this one. After the user closes the
    viewer, check that your game process has ended, and stop it if not.

@@ -143,7 +143,7 @@ func _print_observation(played: int) -> void:
 	print("cursor: %s" % _cursor(obs["vector"]))
 	for i in ObservationEncoder.VECTOR_NAMES.size():
 		print("%s: %.3f" % [ObservationEncoder.VECTOR_NAMES[i], obs["vector"][i]])
-	print("cells: . empty, # ground, C cube, + next block, = linked plate, p loose plate, s support")
+	print("cells: . empty, # ground, C cube, + next block, = linked plate, p any other plate, s support")
 	var grid: PackedByteArray = obs["grid_2d"].hex_decode()
 	var size := ObservationEncoder.SIZE
 	var top := ObservationEncoder.LAYERS - 1

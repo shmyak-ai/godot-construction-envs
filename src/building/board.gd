@@ -67,19 +67,21 @@ func has_column(cell: Vector3i) -> bool:
 
 # --- Connectivity ----------------------------------------------------------
 
-## In this section a "plate" is any block whose spec has `connects` set. Plates are one
-## level thick, so two plates touch when their spots are one step apart: side by side on
-## the same level, or directly on top of each other. Corners don't count. A cube counts as
-## a plate level with its top: it links to a plate beside that level or on top of it.
+## In this section a "plate" is any block whose spec has `connects` set. Only plates level
+## with the tops of the cubes or higher link. Two of them link when they lie side by side
+## and at most MAX_RISE levels apart. Corners don't count. A cube counts as a plate level
+## with its top.
+
+const MAX_RISE := 1
 
 const SIDES: Array[Vector3i] = [
 	Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
-const UP_DOWN: Array[Vector3i] = [Vector3i(0, 1, 0), Vector3i(0, -1, 0)]
 
 ## True when an unbroken chain of plates links the two cubes.
 func is_linked() -> bool:
+	var red_plates := _plates_reachable_from(red_cell)
 	for spot in _plates_reachable_from(blue_cell):
-		if _distance(spot, _cube_spot(red_cell)) == 1:
+		if red_plates.has(spot):
 			return true
 	return false
 
@@ -89,8 +91,7 @@ func linked_plates() -> Dictionary:
 
 ## Steps between the two bridge fronts growing from the cubes: the smallest
 ## distance between {blue + its connected plates} and {red + its connected
-## plates}. A step is one column sideways or one level up or down. 0 once a chain of
-## plates links the cubes.
+## plates}, see _distance(). 0 once a chain of plates links the cubes.
 func compute_gap() -> int:
 	var blue_pts := _plates_reachable_from(blue_cell).keys()
 	blue_pts.append(_cube_spot(blue_cell))
@@ -124,22 +125,27 @@ func has_route(max_stack: int) -> bool:
 				queue.append(nb)
 	return false
 
-## Spots of the plates that a chain of touching plates links to a cube.
+## Spots of the plates that a chain of plates links to a cube. The chain never goes below
+## the top of the cube.
 func _plates_reachable_from(cube_cell: Vector3i) -> Dictionary:
 	var found := {}
-	var queue: Array[Vector3i] = [_cube_spot(cube_cell)]
+	var start := _cube_spot(cube_cell)
+	var queue: Array[Vector3i] = [start]
 	while not queue.is_empty():
 		var s: Vector3i = queue.pop_back()
-		for step in SIDES + UP_DOWN:
-			var nb := s + step
-			if blocks.has(nb) and blocks[nb].connects and not found.has(nb):
-				found[nb] = true
-				queue.append(nb)
+		for side in SIDES:
+			for level in range(maxi(start.y, s.y - MAX_RISE), s.y + MAX_RISE + 1):
+				var nb := Vector3i(s.x + side.x, level, s.z + side.z)
+				if blocks.has(nb) and blocks[nb].connects and not found.has(nb):
+					found[nb] = true
+					queue.append(nb)
 	return found
 
 ## The spot of a plate level with the top of the cube.
 func _cube_spot(cube_cell: Vector3i) -> Vector3i:
 	return Vector3i(cube_cell.x, cube_cell.y * LEVELS_PER_METER, cube_cell.z)
 
+## Fewest steps that a chain could need between two spots: the columns between them, counted
+## sideways, or more if the difference in height needs more steps.
 func _distance(a: Vector3i, b: Vector3i) -> int:
-	return absi(a.x - b.x) + absi(a.y - b.y) + absi(a.z - b.z)
+	return maxi(absi(a.x - b.x) + absi(a.z - b.z), ceili(absf(a.y - b.y) / MAX_RISE))
