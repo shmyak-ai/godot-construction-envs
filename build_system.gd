@@ -4,14 +4,13 @@ extends Node3D
 ## the blue and red cubes and the structure stays standing) and the loss (any
 ## placed block falls or topples = collapse).
 
-# --- Injected by voxel_terrain.gd before this node enters the tree ---
-var heights: Array = []          # heights[x][z] = terrain column height
-var grid := 25                   # terrain is grid x grid cells
-var blue_cell := Vector3i.ZERO   # cell occupied by the blue cube
-var red_cell := Vector3i.ZERO    # cell occupied by the red cube
+const Board := preload("res://building/board.gd")
+const BlockType := Board.BlockType
+
+# --- Set by environment.gd before this node enters the tree ---
+var board := Board.new()         # grid state and rules (terrain, cubes, blocks)
 var show_hud := true             # only one env draws the on-screen HUD overlay
 
-enum BlockType { PLATE, SUPPORT }
 enum GameState { BUILDING, WON, COLLAPSED }
 
 const PLATE_SIZE := Vector3(1.0, 0.1, 1.0)
@@ -38,9 +37,6 @@ var _current: int = BlockType.PLATE
 var _state: int = GameState.BUILDING
 var _stable_timer := 0.0
 
-var _occupied := {}        # Vector3i -> true, cells filled by placed blocks
-var _plate_cells := {}     # Vector3i -> true, plate cells only (for connectivity)
-var _support_cells := {}   # Vector3i -> true, support cells only (for the obs image)
 var _blocks := []          # [{node: RigidBody3D, spawn: Vector3}]
 
 var _ghost: MeshInstance3D
@@ -49,7 +45,7 @@ var _hud_cursor: Label
 var _hud_status: Label
 
 func _ready() -> void:
-	_cursor = blue_cell
+	_cursor = board.blue_cell
 	_make_ghost()
 	if show_hud:
 		_make_hud()
@@ -81,7 +77,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # --- Placement -------------------------------------------------------------
 
 func _place() -> void:
-	var cell := _resolve(_cursor)
+	var cell := board.resolve(_cursor)
 	var type := _current
 	var size := _size_for(type)
 
@@ -109,43 +105,8 @@ func _place() -> void:
 	body.position = pos
 	add_child(body)
 
-	_occupied[cell] = true
 	_blocks.append({"node": body, "spawn": pos})
-	if type == BlockType.PLATE:
-		_plate_cells[cell] = true
-	else:
-		_support_cells[cell] = true
-
-func _resolve(cell: Vector3i) -> Vector3i:
-	var c := cell
-	if _is_occupied(c):
-		# "If a block is already there, put the new one just above."
-		while _is_occupied(c):
-			c.y += 1
-		return c
-	# Empty cell: let the block settle onto the first surface below it, so a
-	# block carried out over a hollow rests on the ground instead of floating
-	# in mid-air and falling (which would end the game).
-	while c.y > 0 and not _is_occupied(c - Vector3i(0, 1, 0)):
-		c.y -= 1
-	return c
-
-func _is_occupied(cell: Vector3i) -> bool:
-	if _in_anchor_stack(cell, blue_cell) or _in_anchor_stack(cell, red_cell):
-		return true
-	if _occupied.has(cell):
-		return true
-	if cell.x >= 0 and cell.x < grid and cell.z >= 0 and cell.z < grid:
-		var h: int = heights[cell.x][cell.z]
-		if cell.y >= 0 and cell.y < h:
-			return true
-	return false
-
-## The anchor cube and the filler cubes beneath it fill the column from the
-## terrain top up to (and including) the anchor row.
-func _in_anchor_stack(cell: Vector3i, anchor: Vector3i) -> bool:
-	return cell.x == anchor.x and cell.z == anchor.z \
-		and cell.y >= heights[anchor.x][anchor.z] and cell.y <= anchor.y
+	board.add_block(cell, type)
 
 func _size_for(type: int) -> Vector3:
 	return PLATE_SIZE if type == BlockType.PLATE else SUPPORT_SIZE
@@ -163,7 +124,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# Positions are kept local to this BuildSystem so they stay correct when the
 	# environment is placed at an X/Z offset (one of many in the same scene).
-	_ghost.position = _world_pos(_resolve(_cursor), _current)
+	_ghost.position = _world_pos(board.resolve(_cursor), _current)
 
 	for b in _blocks:
 		var node: RigidBody3D = b["node"]
@@ -171,7 +132,7 @@ func _physics_process(delta: float) -> void:
 			_set_state(GameState.COLLAPSED)
 			return
 
-	if _is_connected() and _all_still():
+	if board.is_linked() and _all_still():
 		_stable_timer += delta
 		if _stable_timer >= STABLE_TIME:
 			_set_state(GameState.WON)
@@ -183,47 +144,6 @@ func _all_still() -> bool:
 		if (b["node"] as RigidBody3D).linear_velocity.length() > V_STILL:
 			return false
 	return true
-
-func _is_connected() -> bool:
-	if _plate_cells.is_empty():
-		return false
-	var blue_seeds := []
-	var red_seeds := {}
-	for cell in _plate_cells:
-		if _chebyshev(cell, blue_cell) <= 1:
-			blue_seeds.append(cell)
-		if _chebyshev(cell, red_cell) <= 1:
-			red_seeds[cell] = true
-	if blue_seeds.is_empty() or red_seeds.is_empty():
-		return false
-
-	var visited := {}
-	var queue := []
-	for s in blue_seeds:
-		visited[s] = true
-		queue.append(s)
-	while not queue.is_empty():
-		var c: Vector3i = queue.pop_back()
-		if red_seeds.has(c):
-			return true
-		for nb in _neighbors(c):
-			if _plate_cells.has(nb) and not visited.has(nb):
-				visited[nb] = true
-				queue.append(nb)
-	return false
-
-func _neighbors(c: Vector3i) -> Array:
-	var result := []
-	for dx in [-1, 0, 1]:
-		for dy in [-1, 0, 1]:
-			for dz in [-1, 0, 1]:
-				if dx == 0 and dy == 0 and dz == 0:
-					continue
-				result.append(c + Vector3i(dx, dy, dz))
-	return result
-
-func _chebyshev(a: Vector3i, b: Vector3i) -> int:
-	return maxi(abs(a.x - b.x), maxi(abs(a.y - b.y), abs(a.z - b.z)))
 
 func _set_state(state: int) -> void:
 	_state = state
@@ -267,7 +187,7 @@ func _update_hud() -> void:
 		return
 	var tname := "PLATE (1 x 0.1 x 1)" if _current == BlockType.PLATE else "SUPPORT (0.1 x 1 x 0.1)"
 	_hud_type.text = "Block: " + tname
-	var rc := _resolve(_cursor)
+	var rc := board.resolve(_cursor)
 	_hud_cursor.text = "Cursor: (%d, %d, %d)  ->  lands at y=%d" % [_cursor.x, _cursor.y, _cursor.z, rc.y]
 	match _state:
 		GameState.WON: _hud_status.text = "CONNECTED - YOU WIN!   (R to restart)"
@@ -301,52 +221,17 @@ func is_collapsed() -> bool:
 	return _state == GameState.COLLAPSED
 
 ## Clear all placed blocks and game state for a fresh episode. Terrain and cube
-## cells are refreshed separately by voxel_terrain.generate_world() before this.
+## cells are refreshed separately by environment.generate_world() before this.
 func rl_reset() -> void:
 	for b in _blocks:
 		(b["node"] as Node).queue_free()
 	_blocks.clear()
-	_occupied.clear()
-	_plate_cells.clear()
-	_support_cells.clear()
-	_cursor = blue_cell
+	board.clear_blocks()
+	_cursor = board.blue_cell
 	_state = GameState.BUILDING
 	_stable_timer = 0.0
 	if _ghost:
 		_update_hud()
-
-## Symmetric Chebyshev distance between the two slab fronts growing from the
-## cubes: min distance between {blue + its connected plates} and {red + its
-## connected plates}. Chebyshev includes the y axis, so a decrease only counts
-## when the fronts approach at a connectable ("same") level. <= 1 means linked.
-func compute_gap() -> int:
-	var blue_pts := _component_from(blue_cell).keys()
-	blue_pts.append(blue_cell)
-	var red_pts := _component_from(red_cell).keys()
-	red_pts.append(red_cell)
-	var best := 1 << 30
-	for a in blue_pts:
-		for b in red_pts:
-			var d := _chebyshev(a, b)
-			if d < best:
-				best = d
-	return best
-
-## Plate cells reachable from a cube via Chebyshev-adjacent plate steps.
-func _component_from(cube_cell: Vector3i) -> Dictionary:
-	var comp := {}
-	var queue := []
-	for cell in _plate_cells:
-		if _chebyshev(cell, cube_cell) <= 1:
-			comp[cell] = true
-			queue.append(cell)
-	while not queue.is_empty():
-		var c: Vector3i = queue.pop_back()
-		for nb in _neighbors(c):
-			if _plate_cells.has(nb) and not comp.has(nb):
-				comp[nb] = true
-				queue.append(nb)
-	return comp
 
 ## [channels, height, width] of the observation image, for get_obs_space().
 func obs_image_shape() -> Array:
@@ -359,21 +244,21 @@ func build_obs_image() -> PackedByteArray:
 	buf.resize(IMG_CHANNELS * IMG_SIZE * IMG_SIZE)  # resize() zero-fills
 
 	# ch0: terrain top height
-	for x in grid:
-		for z in grid:
-			_set_px(buf, 0, x, z, _enc(float(heights[x][z])))
+	for x in board.heights.size():
+		for z in board.heights.size():
+			_set_px(buf, 0, x, z, _enc(float(board.heights[x][z])))
 	# ch1: blue/red cube top surfaces (cube base on its column top, 1 m tall)
-	_set_px(buf, 1, blue_cell.x, blue_cell.z, _enc(float(blue_cell.y) + 1.0))
-	_set_px(buf, 1, red_cell.x, red_cell.z, _enc(float(red_cell.y) + 1.0))
+	_set_px(buf, 1, board.blue_cell.x, board.blue_cell.z, _enc(float(board.blue_cell.y) + 1.0))
+	_set_px(buf, 1, board.red_cell.x, board.red_cell.z, _enc(float(board.red_cell.y) + 1.0))
 	# ch2: highest support top per column
-	for cell in _support_cells:
+	for cell in board.support_cells:
 		_max_px(buf, 2, cell.x, cell.z, _enc(float(cell.y) + 1.0))
 	# ch3: highest plate top per column
-	for cell in _plate_cells:
+	for cell in board.plate_cells:
 		_max_px(buf, 3, cell.x, cell.z, _enc(float(cell.y) + PLATE_SIZE.y))
 	# ch4: cursor cell, encoded with the height its next block would land at
 	# (climbs as that column fills); >=1 so the cursor is always visible.
-	_set_px(buf, 4, _cursor.x, _cursor.z, maxi(1, _enc(float(_resolve(_cursor).y))))
+	_set_px(buf, 4, _cursor.x, _cursor.z, maxi(1, _enc(float(board.resolve(_cursor).y))))
 	# ch5: selected block type as a constant plane (0 = PLATE, 255 = SUPPORT)
 	var type_val := _current * 255
 	var base := 5 * IMG_SIZE * IMG_SIZE

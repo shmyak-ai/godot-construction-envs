@@ -44,10 +44,7 @@ func setup() -> void:
 	_build_system = Node3D.new()
 	_build_system.name = "BuildSystem"
 	_build_system.set_script(load("res://build_system.gd"))
-	_build_system.heights = _heights
-	_build_system.grid = GRID
-	_build_system.blue_cell = blue_cell
-	_build_system.red_cell = red_cell
+	_build_system.board.set_world(_heights, blue_cell, red_cell)
 	_build_system.show_hud = env_index == 0
 	add_child(_build_system)
 
@@ -66,9 +63,7 @@ func generate_world() -> void:
 	_build_terrain()
 	_place_cubes()
 	if _build_system:
-		_build_system.heights = _heights
-		_build_system.blue_cell = blue_cell
-		_build_system.red_cell = red_cell
+		_build_system.board.set_world(_heights, blue_cell, red_cell)
 
 func _clear_world() -> void:
 	for n in [_voxel_surface, _terrain_body]:

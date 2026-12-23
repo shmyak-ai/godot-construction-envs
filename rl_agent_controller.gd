@@ -7,7 +7,7 @@ extends AIController3D
 ## cursor, and a constant block-type plane: 0 = PLATE, 255 = SUPPORT).
 ## Action: one discrete head of size 6 (move +/-x, +/-z, toggle, place).
 ## Reward: +1 whenever the blue<->red connecting distance reaches a new minimum
-## at a connectable level, else 0 (see BuildSystem.compute_gap).
+## at a connectable level, else 0 (see Board.compute_gap).
 
 var bs: Node      # BuildSystem
 var world: Node   # BridgeEnvironment (owns this env's world generation / reset)
@@ -47,7 +47,7 @@ func _physics_process(delta):
 		needs_reset = false
 
 	# Reward: +1 only when the connecting distance hits a new minimum.
-	var gap: int = bs.compute_gap()
+	var gap: int = bs.board.compute_gap()
 	if gap < _best_gap:
 		reward += 1.0
 		_best_gap = gap
@@ -64,4 +64,4 @@ func reset():
 	super()  # n_steps = 0, needs_reset = false
 	world.generate_world()  # fresh terrain + cube positions
 	bs.rl_reset()           # clear placed blocks / state, cursor -> blue
-	_best_gap = bs.compute_gap()  # baseline = Chebyshev(blue, red)
+	_best_gap = bs.board.compute_gap()  # baseline = Chebyshev(blue, red)

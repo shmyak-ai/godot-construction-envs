@@ -16,6 +16,14 @@ supports) to build a standing bridge between them. The game is driven either by 
 - One Godot process hosts **N independent environments** at once (vectorization): each is
   a self-contained world+agent (`environment.gd`), laid out side by side at an X/Z offset.
 
+## Scope
+
+This repository builds the **environment** only. RL training lives in another package.
+Don't install `godot_rl`, start a trainer or test the TCP connection from here. Check
+changes with the tests below, which drive the RL interface (`set_action`, `get_obs`, reward,
+`done`) inside Godot. That interface is what the training package depends on: when a change
+alters it, update `docs/trainer_env_wrapper.md` and tell the user.
+
 ## Running
 
 - **Play/train**: open the project in Godot and run the main scene, or `project_run` via
@@ -46,7 +54,7 @@ supports) to build a standing bridge between them. The game is driven either by 
 
 ## Architecture
 
-Five project scripts (everything else under `addons/` is third-party — `godot_ai` MCP
+Six project scripts (everything else under `addons/` is third-party — `godot_ai` MCP
 tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the rest:
 
 - **`voxel_terrain.gd`** (`Node3D`, the main scene root) — orchestrator. Sets up the one
@@ -60,9 +68,13 @@ tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the 
   common height, and creates this env's `BuildSystem` + `RLAgent`. `generate_world()` is
   the per-episode reset; all children inherit this node's offset transform.
 
-- **`build_system.gd`** (`Node3D`) — all game logic and the RL observation. Owns the grid
-  cursor, ghost preview, block placement, and win/lose detection (win = plates connect the
-  two cubes and the structure stays still; loss = any block falls or topples). The
+- **`building/board.gd`** (`RefCounted`, no nodes) — the grid state and every rule that needs
+  no physics: filled cells, where a block lands (`resolve`), whether plates link the cubes
+  (`is_linked`), and the reward distance (`compute_gap`). Each `BuildSystem` owns one as `board`.
+
+- **`build_system.gd`** (`Node3D`) — the game around the board, and the RL observation. Owns
+  the grid cursor, ghost preview, placement of the physics bodies, and win/lose detection
+  (win = `board.is_linked()` and the structure stays still; loss = any block falls or topples). The
   human keyboard path (`_unhandled_input`) and the RL path (`move_cursor`/`toggle_type`/
   `place`) funnel into the same `_place()`. Also produces the agent's observation:
   `build_obs_image()` returns a `IMG_CHANNELS × IMG_SIZE × IMG_SIZE` uint8 top-down,
@@ -71,13 +83,13 @@ tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the 
 - **`rl_agent_controller.gd`** (`AIController3D`) — the RL agent. Action space is one
   discrete head of size 6 (move ±x/±z, toggle block, place); observation is the
   `build_system` image under obs key `map_2d`; reward is +1 each time the blue↔red
-  connecting distance (`compute_gap`, Chebyshev) reaches a new minimum at a connectable
+  connecting distance (`Board.compute_gap`, Chebyshev) reaches a new minimum at a connectable
   level. On win/collapse it sets `done`/`needs_reset` and `reset()` rebuilds the world.
 
 - **`fly_camera.gd`** (`Camera3D`) — spectator camera (WASD/EQ move, hold RMB to look).
 
-Key wiring detail: `environment.gd::setup()` injects world data (`heights`, `grid`,
-`blue_cell`, `red_cell`, `show_hud`, and the `bs`/`world` back-references) into
+Key wiring detail: `environment.gd::setup()` injects world data (`board.set_world(...)`,
+`show_hud`, and the `bs`/`world` back-references) into
 `BuildSystem` and the controller **before** those nodes enter the tree, so their `_ready()`
 sees populated state. If you add fields that `_ready()` depends on, set them before
 `add_child()`. The controller's `world` is its `BridgeEnvironment`, so each agent resets
@@ -90,12 +102,36 @@ Coordinate convention: integer `Vector3i` grid cells (x, y, z) where y is height
 offset still behaves correctly. The observation image is built from local grid cells, so it
 is identical regardless of an environment's offset. Only env index 0 draws the HUD.
 
+## Where new code goes
+
+- A rule that can be decided from grid cells alone belongs in `Board`, with a check in
+  `tests/test_board.gd`. A rule that needs positions or velocities of the physics bodies
+  belongs in `BuildSystem`.
+- Describe differences between kinds of things as data, not as `if type == ...` branches
+  repeated across functions. A branch that exists in one place is fine.
+- A node calls methods on the nodes it creates, and gives them what they need before
+  `add_child()`. To tell its creator something, a node emits a signal.
+- Keep the RL reward and reset as direct calls: their order within a physics step matters.
+- Load project scripts with `const X := preload("res://...")`. A new `class_name` is unknown
+  to a headless run until `godot --headless --import` has run again.
+
 ## Conventions
 
 - Pure GDScript, static typing throughout (`var x := ...`, typed params/returns). Match the
   existing `##` doc-comment style on functions and the section-divider comments.
 - `.gitignore` excludes `/addons/` and `.godot/` — the addons are external tooling and are
   **not** versioned here. Don't commit changes inside `addons/`.
+
+## Tests
+
+```bash
+godot --headless --path . --script res://tests/test_board.gd                       # grid rules
+godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd    # whole game
+```
+
+`trace_episodes.gd` plays seeded episodes and prints a hash of all observations, rewards and
+episode ends. For a refactoring, run it before and after: the hash must not change. A change
+to the rules, the terrain or the observation is expected to change it.
 
 ## Verifying GDScript changes
 
