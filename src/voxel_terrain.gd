@@ -23,8 +23,8 @@ const EnvScene := preload("res://src/world/environment.gd")
 
 func _ready() -> void:
 	_setup_lighting()
-	_setup_player()
 	_setup_rl()
+	_setup_player()    # last, because the camera aims at the cubes
 
 ## Lay out the environments on a near-square grid, then add a single Sync node
 ## last so its _get_agents() sees every agent already in the tree.
@@ -81,11 +81,17 @@ func _setup_lighting() -> void:
 	add_child(sun)
 
 func _setup_player() -> void:
-	# Free-fly camera the player navigates with, aimed at the first environment.
-	var size := environment_size()
+	# Free-fly camera the player navigates with. It starts above the middle between the
+	# cubes of the first environment, moved back along the river: blue is on the left, red
+	# on the right, and the arrow keys move the cursor in the same directions as on screen.
+	var env: BridgeEnvironment = get_node("Env0")
+	var blue := Vector3(env.blue_cell)
+	var red := Vector3(env.red_cell)
+	var middle := (blue + red) / 2.0 + Vector3(0.5, 0.0, 0.5)
+	var distance := maxf(12.0, blue.distance_to(red))    # keeps both cubes in view
 	var cam := Camera3D.new()
 	cam.set_script(load("res://src/player/fly_camera.gd"))
 	add_child(cam)
-	cam.position = Vector3(size + 8, size * 0.8, size + 8)
-	cam.look_at(Vector3(size * 0.5, 3.0, size * 0.5), Vector3.UP)
+	cam.position = middle + Vector3(0.0, 0.8, 0.6) * distance
+	cam.look_at(middle, Vector3.UP)
 	cam.current = true
