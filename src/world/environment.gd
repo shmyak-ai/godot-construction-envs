@@ -172,30 +172,32 @@ func _choose_cube_cells() -> bool:
 			continue
 		# Both cubes stand at the same height so a flat plate bridge can connect
 		# them: the shorter column gets extra cubes stacked on top to reach the
-		# taller one. The topmost cube of each stack is the connection anchor.
-		var top: int = maxi(_heights[a.x][a.y], _heights[b.x][b.y])
-		blue_cell = Vector3i(a.x, top, a.y)
-		red_cell = Vector3i(b.x, top, b.y)
+		# taller one. The topmost cube of each stack is the connection anchor. The
+		# deck is one support above the floor of the anchors.
+		var deck: int = maxi(_heights[a.x][a.y], _heights[b.x][b.y]) + 1
+		blue_cell = Vector3i(a.x, deck, a.y)
+		red_cell = Vector3i(b.x, deck, b.y)
 		board.set_world(_heights, blue_cell, red_cell)
 		if board.has_route(MAX_STACK) and not board.has_route(MIN_STACK - 1):
 			return true
 	return false
 
-## Stack cubes on a column from its terrain top up to `cell`. Places one cube
-## when already level.
+## Stack cubes on a column from its terrain top until the topmost one, the anchor,
+## reaches into `cell`. Places only the anchor when already level.
 func _stack_cubes(base_name: String, cell: Vector3i, color: Color) -> void:
 	var ground: int = _heights[cell.x][cell.z]
-	for y in range(ground, cell.y + 1):
-		var node_name := base_name if y == cell.y else "%s_fill_%d" % [base_name, y]
-		_add_cube(node_name, Vector2i(cell.x, cell.z), color, y)
+	for y in range(ground, cell.y - 1):
+		_add_cube("%s_fill_%d" % [base_name, y], Vector2i(cell.x, cell.z), color, y, 1.0)
+	_add_cube(base_name, Vector2i(cell.x, cell.z), color, cell.y - 1, 1.0 + Board.CUBE_RISE)
 
-func _add_cube(node_name: String, cell: Vector2i, color: Color, y_row: int) -> void:
+## Add a fixed cube of the given height in meters that stands on level `y_row`.
+func _add_cube(node_name: String, cell: Vector2i, color: Color, y_row: int, height: float) -> void:
 	var cube := RigidBody3D.new()
 	cube.name = node_name
 	cube.freeze = true  # fixed anchor: keeps collision but never moves
 
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3.ONE  # 1 x 1 x 1 m
+	mesh.size = Vector3(1.0, height, 1.0)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color
 	var mi := MeshInstance3D.new()
@@ -204,13 +206,12 @@ func _add_cube(node_name: String, cell: Vector2i, color: Color, y_row: int) -> v
 	cube.add_child(mi)
 
 	var shape := BoxShape3D.new()
-	shape.size = Vector3.ONE
+	shape.size = mesh.size
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	cube.add_child(cs)
 
-	# Place the cube so it occupies the voxel layer at y = y_row.
-	cube.position = Vector3(cell.x + 0.5, y_row + 0.5, cell.y + 0.5)
+	cube.position = Vector3(cell.x + 0.5, y_row + height / 2.0, cell.y + 0.5)
 	add_child(cube)
 	_cubes.append(cube)
 

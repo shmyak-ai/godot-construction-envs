@@ -139,9 +139,11 @@ episode is never sent, whatever ended it.
 An action that the rules don't allow does nothing, and the step still counts:
 
 - The cursor doesn't leave the terrain.
-- A plate can only be placed where it lands on the level of the cubes, and a support only
-  where it lands below that level. So nothing is ever built on top of a plate, and columns
-  higher than the cubes' level can't be used.
+- The deck is flat, and its top is level with the tops of the cubes. A cube is 1.1 m tall, as
+  tall as a support with a plate on it, so the deck level is 1 m above the floor of the cubes.
+- A plate can only be placed where it lands on the deck level, and a support only where it lands
+  below that level. So nothing is ever built on top of a plate, and columns higher than the deck
+  level can't be used.
 
 The bridge is complete when plates link the cubes side by side. Plates that touch only at a
 corner don't link. To win, the structure must then stay still for one second.
@@ -176,7 +178,7 @@ Channels 6 and 7 describe motion, in steps of `MOTION_UNIT` = 0.01.
 | ch | feature | value at a cell | density |
 |----|---------|-----------------|---------|
 | 0 | terrain | `terrain_height × 10` | dense (every column) |
-| 1 | cubes (blue & red anchors) | `(cube.y + 1) × 10` | 2 pixels |
+| 1 | cubes (blue & red anchors) | `(deck_level + 0.1) × 10`, the same value as a plate of the deck | 2 pixels |
 | 2 | supports | `(highest_support.y + 1) × 10` — per-column max | sparse |
 | 3 | plates | `(highest_plate.y + 0.1) × 10` — per-column max | sparse |
 | 4 | cursor | `max(1, resolve(cursor).y × 10)` — height the next block would land at | 1 pixel |
@@ -191,7 +193,7 @@ Channels 6 and 7 describe motion, in steps of `MOTION_UNIT` = 0.01.
   A CNN front-end sees very different scales/semantics per channel — consider per-channel normalization.
 - **The image shows every block.** A column holds supports from the ground up and at most one
   plate, on top, so the highest support and the plate say what is below them.
-- **The deck level is in channel 1.** A plate can be placed where channel 4 is 10 less than the
+- **The deck level is in channel 1.** A plate can be placed where channel 4 is 1 less than the
   two pixels of channel 1; where channel 4 is lower, only a support can.
 - **Motion warns of a collapse.** The blocks of a column are shown at the column where they were
   placed. A high stack that keeps moving may fall a few seconds later, but some stacks sway

@@ -33,7 +33,7 @@ func _make_board() -> Board:
 		heights.append(row)
 	heights[3][7] = 5
 	var board := Board.new()
-	board.set_world(heights, Vector3i(1, 2, 4), Vector3i(20, 2, 9))
+	board.set_world(heights, Vector3i(1, 3, 4), Vector3i(20, 3, 9))
 	return board
 
 func _pixel(image: PackedByteArray, channel: int, x: int, z: int) -> int:
@@ -50,8 +50,8 @@ func _test_channels() -> void:
 	_check(image.size(), 8 * SIZE * SIZE, "image size")
 	_check(_pixel(image, 0, 3, 7), 50, "terrain height, with x and z in order")
 	_check(_pixel(image, 0, 7, 3), 20, "terrain height elsewhere")
-	_check(_pixel(image, 1, 1, 4), 30, "top of the blue cube")
-	_check(_pixel(image, 1, 20, 9), 30, "top of the red cube")
+	_check(_pixel(image, 1, 1, 4), 31, "top of the blue cube")
+	_check(_pixel(image, 1, 20, 9), 31, "top of the red cube")
 	_check(_pixel(image, 2, 10, 11), 50, "top of the highest support")
 	_check(_pixel(image, 3, 10, 11), 51, "top of the plate")
 	_check(image.slice(3 * SIZE * SIZE, 4 * SIZE * SIZE).count(0), SIZE * SIZE - 1,

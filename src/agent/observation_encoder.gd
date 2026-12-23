@@ -30,9 +30,9 @@ static func encode(board: Board, cursor: Vector3i, selected: int, type_count: in
 	for x in board.heights.size():
 		for z in board.heights.size():
 			_set_px(buf, 0, x, z, _enc(float(board.heights[x][z])))
-	# ch1: blue/red cube top surfaces (cube base on its column top, 1 m tall)
-	_set_px(buf, 1, board.blue_cell.x, board.blue_cell.z, _enc(float(board.blue_cell.y) + 1.0))
-	_set_px(buf, 1, board.red_cell.x, board.red_cell.z, _enc(float(board.red_cell.y) + 1.0))
+	# ch1: blue/red cube top surfaces, the same value as a plate of the deck
+	_set_px(buf, 1, board.blue_cell.x, board.blue_cell.z, _enc(board.blue_cell.y + Board.CUBE_RISE))
+	_set_px(buf, 1, board.red_cell.x, board.red_cell.z, _enc(board.red_cell.y + Board.CUBE_RISE))
 	# ch2 (supports) and ch3 (plates): highest block top per column
 	for cell in board.blocks:
 		var spec := board.blocks[cell]

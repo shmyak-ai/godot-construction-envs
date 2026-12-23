@@ -65,8 +65,8 @@ func _run() -> void:
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
-## Put the cubes on a flat valley floor, two levels above it and away from the
-## edge, so that the checks don't depend on the random map.
+## Make the terrain flat, with the deck two levels above it and the cubes away from
+## the edge, so that the checks don't depend on the random map.
 func _flatten_terrain(bs: Node) -> void:
 	for column in bs.board.heights:
 		column.fill(2)

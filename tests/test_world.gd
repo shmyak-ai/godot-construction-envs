@@ -6,6 +6,8 @@ extends SceneTree
 
 const BridgeEnv := preload("res://src/world/environment.gd")
 const Board := preload("res://src/building/board.gd")
+const PLATE := preload("res://src/building/blocks/plate.tres")
+const SUPPORT := preload("res://src/building/blocks/support.tres")
 
 const WORLDS := 100
 
@@ -20,11 +22,27 @@ func _initialize() -> void:
 		env.generate_world()
 		board.set_world(env._heights, env.blue_cell, env.red_cell)
 		_check(env.blue_cell.y, env.red_cell.y, "the cubes stand on one level")
+		_check_cube(env, "the blue cube", env.blue_cell)
+		_check_cube(env, "the red cube", env.red_cell)
 		_check(board.has_route(BridgeEnv.MAX_STACK), true, "a bridge is possible")
 		_check(board.has_route(BridgeEnv.MIN_STACK - 1), false, "there is a valley to cross")
 	env.free()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+## The topmost cube of the column and its collider are as tall as a support with a
+## plate on it, and their top is level with the top of a plate in the deck.
+func _check_cube(env: Node, cube_name: String, cell: Vector3i) -> void:
+	var anchor: Node3D = null
+	for cube in env._cubes:
+		if floori(cube.position.x) == cell.x and floori(cube.position.z) == cell.z \
+				and (anchor == null or cube.position.y > anchor.position.y):
+			anchor = cube
+	var height: float = anchor.get_child(0).mesh.size.y
+	_check(is_equal_approx(height, SUPPORT.size.y + PLATE.size.y), true, "height of " + cube_name)
+	_check(anchor.get_child(1).shape.size.y, height, "collider height of " + cube_name)
+	_check(is_equal_approx(anchor.position.y + height / 2.0, cell.y + PLATE.size.y), true,
+		"top of %s level with the deck" % cube_name)
 
 func _check(actual: Variant, expected: Variant, what: String) -> void:
 	_checks += 1

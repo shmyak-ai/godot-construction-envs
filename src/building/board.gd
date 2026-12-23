@@ -7,9 +7,13 @@ extends RefCounted
 
 const BlockSpec := preload("res://src/building/block_spec.gd")
 
+## A cube is as tall as a support with a plate on it. So its top reaches this far,
+## in meters, into the cell above, level with the top of a plate in that layer.
+const CUBE_RISE := 0.1
+
 var heights: Array = []          # heights[x][z] = terrain column height
-var blue_cell := Vector3i.ZERO   # cell occupied by the blue cube
-var red_cell := Vector3i.ZERO    # cell occupied by the red cube
+var blue_cell := Vector3i.ZERO   # cell that the top of the blue cube reaches into
+var red_cell := Vector3i.ZERO    # the same for the red cube; its y is the deck level
 
 var blocks: Dictionary[Vector3i, BlockSpec] = {}   # placed blocks by cell
 
@@ -43,7 +47,7 @@ func resolve(cell: Vector3i) -> Vector3i:
 	return c
 
 ## True if a block that lands at `cell` is allowed there. The deck of the bridge
-## is flat: plates lie only on the level of the cubes, supports only below it. So
+## is flat: plates lie only level with the tops of the cubes, supports only below. So
 ## nothing is ever built on top of a plate.
 func can_place(cell: Vector3i, spec: BlockSpec) -> bool:
 	if not has_column(cell):
@@ -66,7 +70,7 @@ func is_occupied(cell: Vector3i) -> bool:
 	return false
 
 ## The anchor cube and the filler cubes beneath it fill the column from the
-## terrain top up to (and including) the anchor row.
+## terrain top up to (and including) the cell that the anchor cube reaches into.
 func _in_anchor_stack(cell: Vector3i, anchor: Vector3i) -> bool:
 	return cell.x == anchor.x and cell.z == anchor.z \
 		and cell.y >= heights[anchor.x][anchor.z] and cell.y <= anchor.y

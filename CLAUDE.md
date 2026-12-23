@@ -6,8 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Godot 4.8 project ("Bridge") where an agent must connect two cubes (blue and red)
 sitting on a procedurally generated voxel terrain by placing physics blocks (plates and
-supports) to build a standing bridge between them. The deck is flat: plates lie only on the level
-of the cubes, side by side, on supports where the ground is lower. The game is driven either by
+supports) to build a standing bridge between them. The deck is flat: plates lie side by side, with
+their tops level with the tops of the cubes. A cube is as tall as a support with a plate on it, so
+the deck is 1 m above the floor of the cubes, on supports where the ground is lower. The game is driven either by
 a human (keyboard) or by a reinforcement-learning agent via the `godot_rl_agents` addon.
 
 - Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
@@ -205,8 +206,8 @@ of the script. `docs/trainer_env_wrapper.md` (Section 5) explains the channels.
 
 The user can fly the camera during the game, but the building keys are off.
 
-Tips: a support is 1 m high, so a column needs one for each meter between the ground and the level of
-the cubes. Go around hills above that level and valleys deeper than 4 m: higher stacks often fall.
+Tips: a support is 1 m high, so a column needs one for each meter between the ground and the deck (the
+value of channel 1 minus 1). Go around hills above the deck and ground more than 4 m below it: higher stacks often fall.
 At the speed of the live game, stacks of 3 or 4 fall sometimes too, so prefer a route with stacks of 2.
 Finish the supports of one column without a pause, in one group. To switch type less often, place
 the supports of a valley on the way across and the plates on the way back.

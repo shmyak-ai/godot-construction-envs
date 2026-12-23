@@ -23,8 +23,8 @@ func _initialize() -> void:
 	quit(1 if _failures > 0 else 0)
 
 ## A 10 x 10 board of terrain height 2, except one hollow of height 1 at (5, 5).
-## The cubes stand at the same z, four columns apart. The blue one is on a filler
-## cube, so its stack fills y = 2 and y = 3.
+## The cubes stand on the terrain at the same z, four columns apart. They fill y = 2
+## and reach into y = 3, the level of the deck.
 func _make_board() -> Board:
 	var heights := []
 	for x in 10:
@@ -50,11 +50,11 @@ func _test_landing() -> void:
 	_check(b.resolve(Vector3i(7, 6, 7)), Vector3i(7, 4, 7), "stacks on a plate")
 
 func _test_can_place() -> void:
-	var b := _make_board()    # the cubes stand on level 3
-	_check(b.can_place(Vector3i(7, 3, 7), PLATE), true, "a plate on the level of the cubes")
+	var b := _make_board()    # the tops of the cubes are in level 3
+	_check(b.can_place(Vector3i(7, 3, 7), PLATE), true, "a plate level with the tops of the cubes")
 	_check(b.can_place(Vector3i(7, 2, 7), PLATE), false, "no plate below it")
 	_check(b.can_place(Vector3i(7, 4, 7), PLATE), false, "no plate above it")
-	_check(b.can_place(Vector3i(7, 2, 7), SUPPORT), true, "a support below the level of the cubes")
+	_check(b.can_place(Vector3i(7, 2, 7), SUPPORT), true, "a support below the deck")
 	_check(b.can_place(Vector3i(7, 3, 7), SUPPORT), false, "no support in place of the deck")
 	_check(b.can_place(Vector3i(-1, 0, 7), SUPPORT), false, "nothing beside the terrain")
 	_check(b.has_column(Vector3i(9, 3, 0)), true, "the edge belongs to the terrain")
