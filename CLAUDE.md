@@ -16,6 +16,15 @@ Where to read about the game itself:
 
 Don't repeat game details in this file.
 
+## Current focus: the game, not RL
+
+For now, work only on the game as a human plays it. The RL part comes later.
+
+- Judge a change by whether it makes a better game. Don't weigh retraining, the reward, the
+  observation or the step limit, and don't propose or ask about changes to them.
+- Keep the existing RL code running, so that it can be picked up again. If a change of the game
+  alters the RL interface, make the smallest update that keeps the code and its docs correct.
+
 ## Scope
 
 This repository builds the **environment** only. RL training lives in another package.
