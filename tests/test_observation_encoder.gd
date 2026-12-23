@@ -1,5 +1,5 @@
 extends SceneTree
-## Tests of the observation image. Exits with code 1 if a check fails.
+## Tests of the observation grid and vector. Exits with code 1 if a check fails.
 ##
 ## godot --headless --path . --script res://tests/test_observation_encoder.gd
 
@@ -15,73 +15,93 @@ var _checks := 0
 var _failures := 0
 
 func _initialize() -> void:
-	_check(SIZE, BridgeEnv.GRID, "one pixel per terrain column")
-	_test_channels()
-	_test_cursor()
-	_test_block_type_plane()
-	_test_motion()
+	_check(SIZE, BridgeEnv.GRID, "one cell per terrain column")
+	_test_grid()
+	_test_linked_plates()
+	_test_next_block()
+	_test_vector()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
-## Terrain of height 2, with a column of height 5 at x = 3, z = 7.
+## Banks of height 6 at x < 5 and x > 9, and a river between them of height 1, with
+## height 4 at x = 7, z = 3. The deck is at level 70, so the lowest layer is level 10.
 func _make_board() -> Board:
 	var heights := []
 	for x in SIZE:
 		var row := []
 		row.resize(SIZE)
-		row.fill(2)
+		row.fill(1 if x >= 5 and x <= 9 else 6)
 		heights.append(row)
-	heights[3][7] = 5
+	heights[7][3] = 4
 	var board := Board.new()
-	board.set_world(heights, Vector3i(1, 3, 4), Vector3i(20, 3, 9))
+	board.set_world(heights, Vector3i(4, 7, 12), Vector3i(10, 7, 12))
 	return board
 
-func _pixel(image: PackedByteArray, channel: int, x: int, z: int) -> int:
-	return image[(channel * SIZE + z) * SIZE + x]
+func _stack(b: Board, x: int, z: int, types: String) -> void:
+	for type in types:
+		b.add_block(Vector3i(x, 0, z), PLATE if type == "p" else SUPPORT)
 
-func _test_channels() -> void:
+## The column from the lowest layer up as "value x layers", such as "1x50 0x15".
+func _column(grid: PackedByteArray, x: int, z: int) -> String:
+	var runs := []
+	for layer in ObservationEncoder.LAYERS:
+		var value := grid[(layer * SIZE + z) * SIZE + x]
+		if runs.is_empty() or runs[-1][0] != value:
+			runs.append([value, 0])
+		runs[-1][1] += 1
+	return " ".join(runs.map(func(r: Array) -> String: return "%dx%d" % r))
+
+func _test_grid() -> void:
 	var b := _make_board()
-	b.add_block(Vector3i(10, 2, 11), SUPPORT)
-	b.add_block(Vector3i(10, 4, 11), SUPPORT)
-	b.add_block(Vector3i(10, 3, 11), SUPPORT)
-	b.add_block(Vector3i(10, 5, 11), PLATE)
-	b.add_block(Vector3i(-1, 0, 11), PLATE)
-	var image := ObservationEncoder.encode(b, Vector3i(0, 2, 0), 0, 2, [])
-	_check(image.size(), 8 * SIZE * SIZE, "image size")
-	_check(_pixel(image, 0, 3, 7), 50, "terrain height, with x and z in order")
-	_check(_pixel(image, 0, 7, 3), 20, "terrain height elsewhere")
-	_check(_pixel(image, 1, 1, 4), 31, "top of the blue cube")
-	_check(_pixel(image, 1, 20, 9), 31, "top of the red cube")
-	_check(_pixel(image, 2, 10, 11), 50, "top of the highest support")
-	_check(_pixel(image, 3, 10, 11), 51, "top of the plate")
-	_check(image.slice(3 * SIZE * SIZE, 4 * SIZE * SIZE).count(0), SIZE * SIZE - 1,
-		"a plate outside the terrain is not shown")
+	_stack(b, 5, 20, "ssssssp")
+	_stack(b, 6, 20, "pssp")
+	_stack(b, 7, 20, "spsp")
+	_stack(b, 1, 1, "ss")
+	var grid := ObservationEncoder.encode_grid(b, Vector3i.ZERO, PLATE)
+	_check(grid.size(), 65 * SIZE * SIZE, "grid size")
+	_check(_column(grid, 20, 20), "1x50 0x15", "bank")
+	_check(_column(grid, 7, 3), "1x30 0x35", "shallow place, with x and z in order")
+	_check(_column(grid, 5, 3), "0x65", "deepest place")
+	_check(_column(grid, 4, 12), "1x50 2x11 0x4", "blue cube on the bank")
+	_check(_column(grid, 10, 12), "1x50 2x11 0x4", "red cube on the bank")
+	_check(_column(grid, 5, 20), "6x60 5x1 0x4", "the highest stack is shown from its foot")
+	_check(_column(grid, 6, 20), "5x1 6x20 5x1 0x43", "the order of the blocks is shown")
+	_check(_column(grid, 7, 20), "6x10 5x1 6x10 5x1 0x43", "also with the same height")
+	_check(_column(grid, 1, 1), "1x50 6x15", "blocks above the grid are cut off")
 
-func _test_cursor() -> void:
+func _test_linked_plates() -> void:
 	var b := _make_board()
-	var image := ObservationEncoder.encode(b, Vector3i(3, 9, 7), 0, 2, [])
-	_check(_pixel(image, 4, 3, 7), 50, "cursor shows the landing height")
-	b.heights[3][7] = 0
-	image = ObservationEncoder.encode(b, Vector3i(3, 9, 7), 0, 2, [])
-	_check(_pixel(image, 4, 3, 7), 1, "cursor stays visible at height 0")
+	_stack(b, 4, 12, "p")
+	_stack(b, 9, 12, "ssssssp")
+	_stack(b, 7, 12, "ssssssp")
+	var grid := ObservationEncoder.encode_grid(b, Vector3i.ZERO, PLATE)
+	_check(_column(grid, 4, 12), "1x50 2x11 4x1 0x3", "a plate on the blue cube is linked")
+	_check(_column(grid, 9, 12), "6x60 4x1 0x4", "a plate beside the red cube is linked")
+	_check(_column(grid, 7, 12), "6x60 5x1 0x4", "a loose plate is not")
 
-func _test_block_type_plane() -> void:
+func _test_next_block() -> void:
 	var b := _make_board()
-	for expected in [[0, 2, 0], [1, 2, 255], [1, 3, 127], [2, 3, 255]]:
-		var image := ObservationEncoder.encode(b, Vector3i.ZERO, expected[0], expected[1], [])
-		var plane := image.slice(5 * SIZE * SIZE, 6 * SIZE * SIZE)
-		_check(plane.count(expected[2]), SIZE * SIZE, "type %d of %d" % [expected[0], expected[1]])
+	_stack(b, 5, 5, "s")
+	_check(_column(ObservationEncoder.encode_grid(b, Vector3i(5, 0, 5), SUPPORT), 5, 5),
+		"6x10 3x10 0x45", "a support on a support")
+	_check(_column(ObservationEncoder.encode_grid(b, Vector3i(5, 0, 5), PLATE), 5, 5),
+		"6x10 3x1 0x54", "a plate on a support")
+	_check(_column(ObservationEncoder.encode_grid(b, Vector3i(4, 0, 12), PLATE), 4, 12),
+		"1x50 2x11 3x1 0x3", "a plate on a cube")
 
-func _test_motion() -> void:
-	var image := ObservationEncoder.encode(_make_board(), Vector3i.ZERO, 0, 2, [
-		{"cell": Vector3i(10, 2, 11), "shift": 0.25, "speed": 0.0},
-		{"cell": Vector3i(10, 3, 11), "shift": 0.12, "speed": 0.075},
-		{"cell": Vector3i(4, 2, 5), "shift": 9.0, "speed": 0.0},
-	])
-	_check(_pixel(image, 6, 10, 11), 25, "largest shift in the column")
-	_check(_pixel(image, 7, 10, 11), 8, "highest speed in the column, rounded up")
-	_check(_pixel(image, 6, 4, 5), 255, "a large shift is clamped")
-	_check(_pixel(image, 7, 4, 5), 0, "speed 0 at rest")
+func _test_vector() -> void:
+	var b := _make_board()
+	var motions: Array[Dictionary] = [
+		{"cell": Vector3i.ZERO, "shift": 0.25, "speed": 0.0},
+		{"cell": Vector3i.ZERO, "shift": 0.125, "speed": 0.5},
+	]
+	_check(ObservationEncoder.encode_vector(b, Vector3i(6, 7, 12), 1, 2, motions, 0.5, 0.75),
+		[0.25, 0.5, -60.0 / 65.0, 1.0, 0.25, 0.5, 0.5, 0.75], "all values")
+	motions[0]["shift"] = 9.0
+	motions[1]["speed"] = 9.0
+	var vector := ObservationEncoder.encode_vector(b, Vector3i(24, 7, 0), 0, 2, motions, 2.0, -1.0)
+	_check(vector.slice(3), [0.0, 1.0, 1.0, 1.0, 0.0], "values are limited")
+	_check(vector.size(), ObservationEncoder.VECTOR_NAMES.size(), "one name per value")
 
 func _check(actual: Variant, expected: Variant, what: String) -> void:
 	_checks += 1

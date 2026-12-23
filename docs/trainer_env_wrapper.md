@@ -136,17 +136,17 @@ episode is never sent, whatever ended it.
 | 4 | toggle block type (plate ↔ support) |
 | 5 | place current block |
 
-An action that the rules don't allow does nothing, and the step still counts:
+Every action changes the state:
 
-- The cursor doesn't leave the terrain.
-- The deck is flat, and its top is level with the tops of the cubes. A cube is 1.1 m tall, as
-  tall as a support with a plate on it, so the deck level is 1 m above the floor of the cubes.
-- A plate can only be placed where it lands on the deck level, and a support only where it lands
-  below that level. So nothing is ever built on top of a plate, and columns higher than the deck
-  level can't be used.
+- A cursor that moves past the edge of the terrain goes on at the opposite edge.
+- A block can be placed on every column, in any order of types. It appears directly on top of the
+  highest block, cube or ground of the column. Blocks can't be removed.
 
-The bridge is complete when plates link the cubes side by side. Plates that touch only at a
-corner don't link. To win, the structure must then stay still for one second.
+The bridge is complete when a chain of plates links the cubes. Two plates are linked when they lie
+side by side on the same level, or directly on top of each other. A cube is linked to a plate that
+lies on it, or beside it with its top level with the top of the cube. Plates that touch only at a
+corner don't link, and a support between two plates doesn't link them. To win, the structure must
+then stay still for one second. A block that moves more than 1 m from its place is a collapse.
 
 **Action encoding on the wire.** The `action` field is a list **per agent** of
 action-head dicts: `[{"act": 3}, {"act": 0}, …]` (length N, values are plain
@@ -154,53 +154,68 @@ ints). If you use `GodotEnv.step(action)`, it expects `action` as
 `action[head][agent]` (one inner list per head) and transposes it for you — Bridge
 has a single head, so pass `[[a_0, a_1, …, a_{N-1}]]`.
 
-**Observation space** (per agent): `{"map_2d": {"size": [8, 25, 25], "space": "box"}}`.
-Because the key contains `"2d"`, the value on the wire is a **hex-encoded
-uint8 buffer**, not a JSON array. Decode it (see `_decode_2d_obs_from_string`):
+**The map.** A river runs along z between two flat banks, and one cube stands on each bank, right
+at the river. The deck is the level of the cube tops. Below a flat bridge, the banks need 1 support
+per column. In the middle of the river a column needs 6, next to the banks at least 2. There is no
+shallower way across. Stacks of 5 or 6 often fall.
+
+**Observation space** (per agent), two parts:
+
+```
+{"grid_2d": {"size": [65, 25, 25], "space": "box"}, "vector": {"size": [8], "space": "box"}}
+```
+
+**`grid_2d`** is a 3D grid with the type of what fills each cell. Because the key contains `"2d"`,
+the value on the wire is a **hex-encoded uint8 buffer**, not a JSON array. `GodotEnv` decodes it to
+the shape above. By hand:
 
 ```python
 import numpy as np
-arr = np.frombuffer(bytes.fromhex(hex_string), dtype=np.uint8).reshape(8, 25, 25)
-# Channel-major (C order): arr[channel, z, x]
+grid = np.frombuffer(bytes.fromhex(hex_string), dtype=np.uint8).reshape(65, 25, 25)
+# C order: grid[layer, z, x], layer 0 is the lowest
 ```
 
-**Layout.** Shape `[8, 25, 25]` is `[channel, z, x]` (channel-major, then row `z`,
-then `x`; see `observation_encoder.gd::_px_index`). One pixel per terrain grid cell,
-25×25, no padding. Built from **local** grid cells, so the image is identical
-regardless of an environment's world X/Z offset — all N agents share one frame.
+A cell is 1 m × 1 m wide and 0.1 m high: a plate fills 1 cell, a support 10. The grid covers the
+whole map, in **local** cells, so an environment's world offset doesn't change it. Its height is
+counted from the deck: a plate of a flat bridge is always in layer 60 (`DECK_LAYER`). Layers 0 to 59
+hold a stack of 6 supports, and layers 61 to 64 are above the deck. What is higher is not shown.
 
-**Encoding.** Values are `uint8`. The height channels (0–4) store a top surface in
-`HEIGHT_UNIT` = 0.1 m steps: `value = round(height_m / 0.1)`, clamped `0..255`
-(`_enc`), so the tallest representable surface is 25.5 m and `0` means empty / no
-feature. Channel 5 is categorical, not a height.
-Channels 6 and 7 describe motion, in steps of `MOTION_UNIT` = 0.01.
+| value | cell |
+|---|---|
+| 0 | empty |
+| 1 | ground |
+| 2 | cube (blue and red look the same) |
+| 3 | empty, but the next block would fill it: 1 cell for a plate, up to 10 for a support |
+| 4 | plate that a chain of plates links to a cube |
+| 5 | loose plate |
+| 6 | support |
 
-| ch | feature | value at a cell | density |
-|----|---------|-----------------|---------|
-| 0 | terrain | `terrain_height × 10` | dense (every column) |
-| 1 | cubes (blue & red anchors) | `(deck_level + 0.1) × 10`, the same value as a plate of the deck | 2 pixels |
-| 2 | supports | `(highest_support.y + 1) × 10` — per-column max | sparse |
-| 3 | plates | `(highest_plate.y + 0.1) × 10` — per-column max | sparse |
-| 4 | cursor | `max(1, resolve(cursor).y × 10)` — height the next block would land at | 1 pixel |
-| 5 | block type | `0` (plate) or `255` (support), filling all 625 pixels; more types would be spread evenly over 0–255 | constant plane |
-| 6 | shift | distance in cm of a block from the place where it was put, clamped at 255 — per-column max | sparse |
-| 7 | speed | speed of a block in cm/s, clamped at 255, 0 = at rest — per-column max | sparse |
+**`vector`** is a JSON array of 8 floats:
+
+| index | value | range |
+|---|---|---|
+| 0, 1 | cursor x and z, divided by 24 | 0 to 1 |
+| 2 | bottom of the next block, in layers above the deck layer, divided by 65 | −1 to 1 |
+| 3 | selected block type: 0 = plate, 1 = support | 0 to 1 |
+| 4 | largest distance of a block from the place where it was put, in m | 0 to 1 |
+| 5 | largest speed of a block, in m/s | 0 to 1 |
+| 6 | time that the finished bridge has stood still, as a fraction of the 1 s it has to | 0 to 1 |
+| 7 | steps left, as a fraction of the step limit | 0 to 1 |
 
 **Caveats for training on this:**
 
-- **Channels are heterogeneous and unnormalized.** Channels 0–4 are heights in
-  0.1 m units, channel 5 is a 0/255 flag, and channels 6–7 are mostly below 20.
-  A CNN front-end sees very different scales/semantics per channel — consider per-channel normalization.
-- **The image shows every block.** A column holds supports from the ground up and at most one
-  plate, on top, so the highest support and the plate say what is below them.
-- **The deck level is in channel 1.** A plate can be placed where channel 4 is 1 less than the
-  two pixels of channel 1; where channel 4 is lower, only a support can.
-- **Motion warns of a collapse.** The blocks of a column are shown at the column where they were
-  placed. A high stack that keeps moving may fall a few seconds later, but some stacks sway
-  for a long time without falling, so don't rely on the speed becoming 0.
-- **Not in the obs:** the time that the finished bridge has been still, the steps left before the
-  step limit, and `compute_gap`. Win / collapse surface only via the `done` flag and
-  `info.is_success` (Section 4), not the image.
+- **The cell values are categories, not amounts.** Turn them into one-hot channels (7 per cell) or an
+  embedding before the first convolution.
+- **The layers can be used in two ways:** as the depth of a 3D convolution, or as channels of a 2D
+  convolution, which is usually cheaper.
+- **The deepest ground can lie just below the grid.** A column that is empty down to layer 0 has its
+  ground directly under it.
+- **The grid shows where blocks were placed,** not where they are after they moved. Only the vector
+  shows motion.
+- **Motion warns of a collapse.** A high stack that keeps moving may fall a few seconds later, but
+  some stacks sway for a long time without falling, so don't rely on the speed becoming 0.
+- **Not in the obs:** `compute_gap`. Win / collapse surface only via the `done` flag and
+  `info.is_success` (Section 4).
 
 ---
 
@@ -218,7 +233,7 @@ env = GodotEnv(
     convert_action_space=False,
 )
 assert env.num_envs == 8            # == n_agents reported by Bridge
-obs, info = env.reset()             # obs: list of {"map_2d": np.uint8[8,25,25]}
+obs, info = env.reset()             # obs: list of {"grid_2d": np.uint8[65,25,25], "vector": [8 floats]}
 action = [[a for _ in range(env.num_envs)]]   # one head, N agents
 obs, reward, term, trunc, info = env.step(action)
 env.close()
@@ -287,7 +302,7 @@ class BridgeVecEnv:
 - [ ] Trainer listens on `BASE_PORT + i`; launch one binary per collector with a
       matching `--port`.
 - [ ] Handshake → `env_info`; read `n_agents` as the per-process env count.
-- [ ] Decode `map_2d` from hex to `uint8[8,25,25]`; send actions as per-agent
+- [ ] Decode `grid_2d` from hex to `uint8[65,25,25]`; send actions as per-agent
       `{"act": int}` (or `[[…]]` heads-major via `GodotEnv.step`).
 - [ ] Treat each sub-env as auto-resetting on its `done`; full `reset` resets all.
 - [ ] Aggregate K processes into one flat `K×N` vector.

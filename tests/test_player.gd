@@ -32,7 +32,7 @@ func _run() -> void:
 		_check(bs.cursor_cell() - before, step[1], "arrow key moves the cursor")
 	_press(KEY_RIGHT)
 	var c: Vector3i = bs.cursor_cell()
-	_check(hud._cursor.text.begins_with("Cursor: (%d, %d, %d)  ->  lands at y=%d" % [c.x, c.y, c.z, bs.board.resolve(c).y]),
+	_check(hud._cursor.text.begins_with("Cursor: (%d, %d)  ->  lands at 2.0 m" % [c.x, c.z]),
 		true, "the HUD follows the cursor")
 
 	_check(hud._type.text, "Block: PLATE (1 x 0.1 x 1)", "first block type")
@@ -41,10 +41,8 @@ func _run() -> void:
 
 	_press(KEY_ENTER)
 	_press(KEY_KP_ENTER)
-	_press(KEY_ENTER)
-	_check(hud._cursor.text.ends_with("(this block is not allowed here)"), true, "the HUD tells when placing is not allowed")
 	_check(bs.board.blocks.size(), 2, "both Enter keys place a block")
-	_check(hud._cursor.text.contains("lands at y=%d" % bs.board.resolve(c).y), true,
+	_check(hud._cursor.text.contains("lands at 4.0 m"), true,
 		"the HUD shows the new landing height")
 
 	bs._set_state(BuildSystem.GameState.WON)
@@ -57,9 +55,11 @@ func _run() -> void:
 	_check(hud._status.text, "COLLAPSED!   (R to restart)", "status after a collapse")
 
 	bs._set_state(BuildSystem.GameState.BUILDING)
-	for i in 30:
+	for i in c.x + 1:
 		bs.move_cursor(Vector3i(-1, 0, 0))
-	_check(bs.cursor_cell().x, 0, "the cursor stops at the edge of the terrain")
+	_check(bs.cursor_cell(), Vector3i(EnvScript.GRID - 1, c.y, c.z), "past the edge the cursor goes on at the opposite one")
+	bs.move_cursor(Vector3i(1, 0, 0))
+	_check(bs.cursor_cell(), Vector3i(0, c.y, c.z), "and back")
 
 	_check(_make_env(1).has_node("HUD"), false, "only the first environment has a HUD")
 	print("%d checks, %d failed" % [_checks, _failures])

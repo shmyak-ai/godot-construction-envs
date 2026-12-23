@@ -31,7 +31,7 @@ var _current := 0          # see current_block_type()
 var _state: int = GameState.BUILDING
 var _stable_timer := 0.0
 
-var _blocks := []          # [{node: RigidBody3D, spawn: Vector3, cell: Vector3i}]
+var _blocks := []          # [{node: RigidBody3D, spawn: Vector3, cell: Vector3i}], cell = spot in Board
 
 var _ghost: MeshInstance3D
 
@@ -41,12 +41,8 @@ func _ready() -> void:
 
 # --- Placement -------------------------------------------------------------
 
-## Drop a block of the selected type at the cursor. Does nothing where the rules
-## of the board don't allow it.
+## Put a block of the selected type on top of the column under the cursor.
 func place() -> void:
-	if not can_place():
-		return
-	var cell := board.resolve(_cursor)
 	var spec := BLOCKS[_current]
 
 	var body := RigidBody3D.new()
@@ -69,17 +65,18 @@ func place() -> void:
 	cs.shape = shape
 	body.add_child(cs)
 
-	var pos := _world_pos(cell, spec)
+	var spot := board.add_block(_cursor, spec)
+	var pos := _world_pos(spot, spec)
 	body.position = pos
 	add_child(body)
 
-	_blocks.append({"node": body, "spawn": pos, "cell": cell})
-	board.add_block(cell, spec)
+	_blocks.append({"node": body, "spawn": pos, "cell": spot})
 	changed.emit()
 
-## Center of a block that stands on the floor of its cell.
-func _world_pos(cell: Vector3i, spec: BlockSpec) -> Vector3:
-	return Vector3(cell.x + 0.5, cell.y + spec.size.y / 2.0, cell.z + 0.5)
+## Center of a block that stands at a spot of the board.
+func _world_pos(spot: Vector3i, spec: BlockSpec) -> Vector3:
+	var bottom := float(spot.y) / Board.LEVELS_PER_METER
+	return Vector3(spot.x + 0.5, bottom + spec.size.y / 2.0, spot.z + 0.5)
 
 # --- Win / lose ------------------------------------------------------------
 
@@ -89,7 +86,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# Positions are kept local to this BuildSystem so they stay correct when the
 	# environment is placed at an X/Z offset (one of many in the same scene).
-	_ghost.position = _world_pos(board.resolve(_cursor), BLOCKS[_current])
+	_ghost.position = _world_pos(board.landing_spot(_cursor), BLOCKS[_current])
 
 	for b in _blocks:
 		var node: RigidBody3D = b["node"]
@@ -131,11 +128,11 @@ func _make_ghost() -> void:
 # The keyboard (human_input.gd) and the RL agent (rl_agent_controller.gd) both
 # play through these methods.
 
-## Move the cursor by `d`. It stays where it is at the edge of the terrain.
+## Move the cursor by `d`. Past the edge of the terrain it goes on at the opposite edge.
 func move_cursor(d: Vector3i) -> void:
-	if not board.has_column(_cursor + d):
-		return
 	_cursor += d
+	_cursor.x = posmod(_cursor.x, board.heights.size())
+	_cursor.z = posmod(_cursor.z, board.heights.size())
 	changed.emit()
 
 func toggle_type() -> void:
@@ -146,12 +143,8 @@ func toggle_type() -> void:
 func cursor_cell() -> Vector3i:
 	return _cursor
 
-## True if place() would add a block now.
-func can_place() -> bool:
-	return board.can_place(board.resolve(_cursor), BLOCKS[_current])
-
-## How the placed blocks move, one entry per block: the cell it was placed in, its
-## distance from there in meters and its speed in m/s.
+## How the placed blocks move, one entry per block: its spot on the board (`cell`),
+## its distance from there in meters and its speed in m/s.
 func block_motions() -> Array[Dictionary]:
 	var motions: Array[Dictionary] = []
 	for b in _blocks:
@@ -162,6 +155,10 @@ func block_motions() -> Array[Dictionary]:
 			"speed": node.linear_velocity.length(),
 		})
 	return motions
+
+## How long the finished bridge has stood still, as a fraction of the time it has to.
+func rest_fraction() -> float:
+	return _stable_timer / STABLE_TIME
 
 ## Index in BLOCKS of the selected type.
 func current_block_type() -> int:

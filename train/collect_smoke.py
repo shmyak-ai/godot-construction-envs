@@ -78,8 +78,8 @@ def run_collector(collector_id: int, args) -> None:
         assert len(reward) == n, f"expected {n} rewards, got {len(reward)}"
         assert len(term) == n
         if step == 0:
-            shape = obs[0]["map_2d"].shape
-            print(f"[collector {collector_id}] step ok: obs map_2d shape={shape}, "
+            shape = obs[0]["grid_2d"].shape
+            print(f"[collector {collector_id}] step ok: obs grid_2d shape={shape}, "
                   f"reward len={len(reward)}")
 
     env.close()

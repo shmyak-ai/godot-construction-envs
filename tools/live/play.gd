@@ -16,6 +16,7 @@ const MainScene := preload("res://voxel_terrain.tscn")
 const ObservationEncoder := preload("res://src/agent/observation_encoder.gd")
 
 const ACTIONS := "lrudtp"      # position = action number of the agent
+const CELLS := ".#C+=ps"      # position = value of the cell in the grid
 const MOVE_FRAMES := 10        # physics frames after a cursor move or type switch
 const PLACE_FRAMES := 30       # after placing, so that the viewer can follow
 const REPORT_FRAMES := 70      # after the last move, when a win (1 s at rest) is known
@@ -107,24 +108,30 @@ func _is_over() -> bool:
 
 # --- Text output -----------------------------------------------------------
 
-## The agent's observation, channel by channel, x to the right and z down. A dot
-## is 0. The first line says how the episode ended, as `done` and `info` tell the
-## trainer.
+## The agent's observation. Equal layers next to each other are printed once, from the top
+## down, with x to the right and z down. The first line says how the episode ended, as
+## `done` and `info` tell the trainer.
 func _print_observation(played: int) -> void:
 	var state := "won" if _agent.bs.is_won() else "collapsed" if _agent.bs.is_collapsed() else "building"
 	print("state=%s moves=%d" % [state, played])
-	var image: PackedByteArray = _agent.get_obs()["map_2d"].hex_decode()
+	var obs: Dictionary = _agent.get_obs()
+	for i in ObservationEncoder.VECTOR_NAMES.size():
+		print("%s: %.3f" % [ObservationEncoder.VECTOR_NAMES[i], obs["vector"][i]])
+	print("cells: . empty, # ground, C cube, + next block, = linked plate, p loose plate, s support")
+	var grid: PackedByteArray = obs["grid_2d"].hex_decode()
 	var size := ObservationEncoder.SIZE
-	for channel in ObservationEncoder.CHANNELS:
-		var pixels := image.slice(channel * size * size, (channel + 1) * size * size)
-		var title := "%d %s" % [channel, ObservationEncoder.CHANNEL_NAMES[channel]]
-		if pixels.count(pixels[0]) == pixels.size():
-			print("%s: %d everywhere" % [title, pixels[0]])
-			continue
-		print(title)
-		print("z\\x " + "".join(range(size).map(func(x: int) -> String: return "%4d" % x)))
-		for z in size:
-			var row := Array(pixels.slice(z * size, (z + 1) * size))
-			if row.count(0) < size:
-				print("%3d " % z + "".join(row.map(
-					func(v: int) -> String: return "%4s" % (str(v) if v else "."))))
+	var top := ObservationEncoder.LAYERS - 1
+	while top >= 0:
+		var layer := grid.slice(top * size * size, (top + 1) * size * size)
+		var bottom := top
+		while bottom > 0 and grid.slice((bottom - 1) * size * size, bottom * size * size) == layer:
+			bottom -= 1
+		print("layers %d to %d (deck = %d)" % [bottom, top, ObservationEncoder.DECK_LAYER])
+		if layer.count(layer[0]) == layer.size():
+			print("%s everywhere" % CELLS[layer[0]])
+		else:
+			print("z\\x " + "".join(range(size).map(func(x: int) -> String: return str(x % 10))))
+			for z in size:
+				print("%3d " % z + "".join(Array(layer.slice(z * size, (z + 1) * size)).map(
+					func(v: int) -> String: return CELLS[v])))
+		top = bottom - 1

@@ -1,23 +1,21 @@
 extends Node3D
 class_name BridgeEnvironment
-## A single self-contained RL environment: one voxel terrain, two anchor cube
-## stacks, a BuildSystem and an RLAgent. Instanced N times by voxel_terrain.gd
+## A single self-contained RL environment: one voxel terrain with a river, two anchor
+## cubes on its banks, a BuildSystem and an RLAgent. Instanced N times by voxel_terrain.gd
 ## (each at its own X/Z world offset) so one Godot process hosts a vector of
 ## independent environments. All child nodes are built relative to this node, so
 ## the offset set on its `position` carries through to terrain, cubes and placed
 ## blocks.
 
 const GRID := 25          # surface is GRID x GRID meters (one column per meter)
-const BASE := 1           # shortest column height, in voxels
-const AMPLITUDE := 12     # tallest column is BASE + AMPLITUDE voxels
-const NOISE_FREQ := 0.09 # lower = broad rolling hills, higher = choppier
+const NOISE_FREQ := 0.09  # lower = straighter river, higher = more bends
 
-# The best route between the cubes needs a stack of at least MIN_STACK supports,
-# so there is always a valley to cross, and at most MAX_STACK, because higher
-# stacks often fall.
-const MIN_STACK := 2
-const MAX_STACK := 4
-const CUBE_TRIES := 20    # cube positions tried before the terrain is replaced
+# The river runs along z between two flat banks. A stack is the number of supports that
+# a column needs below a flat bridge. Every way across the river needs a stack of
+# VALLEY_STACK supports. Next to the banks it needs at least EDGE_STACK.
+const VALLEY_STACK := 6
+const EDGE_STACK := 2
+const BANK_HEIGHT := VALLEY_STACK    # leaves 1 m of ground below the river
 
 const Board := preload("res://src/building/board.gd")
 
@@ -37,7 +35,7 @@ var red_cell: Vector3i
 # Nodes recreated each episode by generate_world(); kept so they can be freed.
 var _voxel_surface: MultiMeshInstance3D
 var _terrain_body: StaticBody3D
-var _cubes: Array = []     # all anchor cubes (incl. stacked filler), freed on reset
+var _cubes: Array = []     # the two anchor cubes, freed on reset
 
 # RL wiring (set up once in setup()).
 var _build_system: Node3D
@@ -76,15 +74,14 @@ func setup() -> void:
 		add_child(hud)
 
 ## (Re)build the terrain and place the cubes. Called on start and on every
-## episode reset, so each episode trains on fresh hills and cube positions.
+## episode reset, so each episode trains on a fresh river and cube positions.
 func generate_world() -> void:
 	_clear_world()
 	_make_heights()
-	while not _choose_cube_cells():
-		_make_heights()
+	_choose_cube_cells()
 	_build_terrain()
-	_stack_cubes("BlueCube", blue_cell, Color(0.15, 0.35, 0.90))
-	_stack_cubes("RedCube", red_cell, Color(0.90, 0.20, 0.15))
+	_add_cube("BlueCube", blue_cell, Color(0.15, 0.35, 0.90))
+	_add_cube("RedCube", red_cell, Color(0.90, 0.20, 0.15))
 	if _build_system:
 		_build_system.board.set_world(_heights, blue_cell, red_cell)
 
@@ -101,17 +98,23 @@ func _make_heights() -> void:
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_PERLIN
 	noise.frequency = NOISE_FREQ
-	noise.seed = randi()  # fresh hills/hollows each run
+	noise.seed = randi()  # a fresh river each run
 
-	# Start every column list fresh so re-running gives new terrain.
 	_heights = []
 	for x in GRID:
 		var row := []
 		row.resize(GRID)
-		for z in GRID:
-			var n := noise.get_noise_2d(float(x), float(z))             # -1..1
-			row[z] = BASE + int(round((n * 0.5 + 0.5) * AMPLITUDE))    # voxel height
 		_heights.append(row)
+	for z in GRID:
+		# Far apart in the noise, so that course and width don't follow each other.
+		var middle := GRID / 2.0 + clampf(noise.get_noise_2d(z, 100.0) * 8.0, -4.0, 4.0)
+		var half_width := 3.5 + clampf(noise.get_noise_2d(z, 200.0) * 3.0, -1.5, 1.5)
+		for x in GRID:
+			var off := absf(x + 0.5 - middle) / half_width    # 0 in the middle, 1 at the bank
+			_heights[x][z] = BANK_HEIGHT
+			if off < 1.0:
+				# Steep sides and a flat bottom.
+				_heights[x][z] = BANK_HEIGHT + 1 - maxi(EDGE_STACK, roundi(VALLEY_STACK * (1.0 - pow(off, 4))))
 
 func _build_terrain() -> void:
 	var box := BoxMesh.new()
@@ -161,37 +164,21 @@ func _build_terrain() -> void:
 	add_child(body)
 	_terrain_body = body
 
-## Pick the cells of the two cubes. Returns false if no tried pair has a valley
-## of the wanted depth between them.
-func _choose_cube_cells() -> bool:
-	var board := Board.new()
-	for i in CUBE_TRIES:
-		var a := Vector2i(randi() % GRID, randi() % GRID)
-		var b := Vector2i(randi() % GRID, randi() % GRID)
-		if a == b:
-			continue
-		# Both cubes stand at the same height so a flat plate bridge can connect
-		# them: the shorter column gets extra cubes stacked on top to reach the
-		# taller one. The topmost cube of each stack is the connection anchor. The
-		# deck is one support above the floor of the anchors.
-		var deck: int = maxi(_heights[a.x][a.y], _heights[b.x][b.y]) + 1
-		blue_cell = Vector3i(a.x, deck, a.y)
-		red_cell = Vector3i(b.x, deck, b.y)
-		board.set_world(_heights, blue_cell, red_cell)
-		if board.has_route(MAX_STACK) and not board.has_route(MIN_STACK - 1):
-			return true
-	return false
+## Put one cube on each bank, right at the river, at independent places along it. The
+## banks are level, so a flat bridge can connect the cubes. The deck is one support above
+## the banks.
+func _choose_cube_cells() -> void:
+	var deck := BANK_HEIGHT + 1
+	blue_cell = Vector3i(0, deck, randi() % GRID)
+	while _heights[blue_cell.x + 1][blue_cell.z] == BANK_HEIGHT:
+		blue_cell.x += 1
+	red_cell = Vector3i(GRID - 1, deck, randi() % GRID)
+	while _heights[red_cell.x - 1][red_cell.z] == BANK_HEIGHT:
+		red_cell.x -= 1
 
-## Stack cubes on a column from its terrain top until the topmost one, the anchor,
-## reaches into `cell`. Places only the anchor when already level.
-func _stack_cubes(base_name: String, cell: Vector3i, color: Color) -> void:
-	var ground: int = _heights[cell.x][cell.z]
-	for y in range(ground, cell.y - 1):
-		_add_cube("%s_fill_%d" % [base_name, y], Vector2i(cell.x, cell.z), color, y, 1.0)
-	_add_cube(base_name, Vector2i(cell.x, cell.z), color, cell.y - 1, 1.0 + Board.CUBE_RISE)
-
-## Add a fixed cube of the given height in meters that stands on level `y_row`.
-func _add_cube(node_name: String, cell: Vector2i, color: Color, y_row: int, height: float) -> void:
+## Add a fixed cube that stands on the bank and reaches into `cell`.
+func _add_cube(node_name: String, cell: Vector3i, color: Color) -> void:
+	var height := 1.0 + Board.CUBE_RISE
 	var cube := RigidBody3D.new()
 	cube.name = node_name
 	cube.freeze = true  # fixed anchor: keeps collision but never moves
@@ -211,11 +198,11 @@ func _add_cube(node_name: String, cell: Vector2i, color: Color, y_row: int, heig
 	cs.shape = shape
 	cube.add_child(cs)
 
-	cube.position = Vector3(cell.x + 0.5, y_row + height / 2.0, cell.y + 0.5)
+	cube.position = Vector3(cell.x + 0.5, BANK_HEIGHT + height / 2.0, cell.z + 0.5)
 	add_child(cube)
 	_cubes.append(cube)
 
 func _color_for(h: int) -> Color:
-	# Valley green up to hilltop light green.
-	var t := clampf(float(h - BASE) / float(AMPLITUDE), 0.0, 1.0)
+	# Dark green at the bottom of the river up to light green banks.
+	var t := float(h - 1) / (BANK_HEIGHT - 1)
 	return Color(0.20, 0.42, 0.16).lerp(Color(0.58, 0.76, 0.38), t)

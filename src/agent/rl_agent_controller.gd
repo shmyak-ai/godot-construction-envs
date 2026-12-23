@@ -3,9 +3,8 @@ extends AIController3D
 ## It drives the same BuildSystem a human does: move the grid cursor, switch
 ## block type, and place plates/supports to link the blue and red cubes.
 ##
-## Observation: an 8 x 25 x 25 uint8 "image" (terrain, cubes, supports, plates,
-## cursor, a constant block-type plane: 0 = PLATE, 255 = SUPPORT, and how far and
-## how fast the blocks of each column have moved).
+## Observation: a 65 x 25 x 25 uint8 grid with the type of what fills each cell, and a
+## vector of 8 numbers (see observation_encoder.gd).
 ## Action: one discrete head of size 6 (move +/-x, +/-z, toggle, place).
 ## Reward: +1 whenever the blue<->red connecting distance reaches a new minimum
 ## else 0 (see Board.compute_gap).
@@ -32,13 +31,23 @@ func set_action(action) -> void:
 		5: bs.place()
 
 func get_obs() -> Dictionary:
-	var image := ObservationEncoder.encode(
-		bs.board, bs.cursor_cell(), bs.current_block_type(), bs.BLOCKS.size(),
-		bs.block_motions())
-	return {"map_2d": image.hex_encode()}
+	var type: int = bs.current_block_type()
+	# A human player has no step limit.
+	var steps_left := 1.0 if heuristic == "human" else 1.0 - float(n_steps) / reset_after
+	return {
+		"grid_2d": ObservationEncoder.encode_grid(
+			bs.board, bs.cursor_cell(), bs.BLOCKS[type]).hex_encode(),
+		"vector": ObservationEncoder.encode_vector(
+			bs.board, bs.cursor_cell(), type, bs.BLOCKS.size(), bs.block_motions(),
+			bs.rest_fraction(), steps_left),
+	}
 
+## godot_rl sends a box as bytes only if its key contains "2d".
 func get_obs_space() -> Dictionary:
-	return {"map_2d": {"size": ObservationEncoder.shape(), "space": "box"}}
+	return {
+		"grid_2d": {"size": ObservationEncoder.grid_shape(), "space": "box"},
+		"vector": {"size": [ObservationEncoder.VECTOR_NAMES.size()], "space": "box"},
+	}
 
 func get_reward() -> float:
 	return reward

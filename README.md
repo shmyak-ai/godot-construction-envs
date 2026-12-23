@@ -1,7 +1,7 @@
 # Bridge
 
 A Godot 4.8 reinforcement-learning environment. An agent must connect two cubes
-(blue and red) sitting on a procedurally generated voxel terrain by placing
+(blue and red) on the two banks of a procedurally generated river by placing
 physics blocks — flat **plates** and thin **supports** — to build a structure
 that links them and stays standing. Episodes end on a **win** (the cubes are
 connected by plates and the structure is at rest), a **collapse** (any placed
@@ -13,7 +13,7 @@ Godot process hosts **N independent environments** at once (each its own terrain
 cubes and agent), so one process is already a vectorized environment of size N.
 
 - Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
-- Observation: an `8 × 25 × 25` uint8 top-down image (`map_2d`).
+- Observation: a `65 × 25 × 25` uint8 grid of cell types (`grid_2d`) and 8 floats (`vector`).
 - Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
 
 The game scripts are in `src/`. See `CLAUDE.md` for the code

@@ -4,12 +4,13 @@ extends Resource
 ## build_system.gd::BLOCKS.
 
 @export var display_name := ""
-## Edge lengths in meters. A block stands on the floor of its 1 m grid cell and
-## fills the whole cell for placement, however flat it is.
+## Edge lengths in meters. The height must be a multiple of 0.1 m, so that the next
+## block stands directly on this one.
 @export var size := Vector3.ONE
 @export var color := Color.WHITE
-## True if the block is part of the bridge deck, which has to link the cubes.
+## True if the block is part of the chain that has to link the cubes. Such a block
+## must be 0.1 m high.
 @export var connects := false
-## Channel of the observation image that shows the top of this block. Types can
-## share a channel; it then shows the highest of them in each column.
-@export var obs_channel := 0
+## Value of the cells that this block fills in the observation grid, from 5 on. The
+## smaller values are taken, see observation_encoder.gd.
+@export var obs_code := 5

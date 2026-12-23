@@ -5,10 +5,11 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 A Godot 4.8 project ("Bridge") where an agent must connect two cubes (blue and red)
-sitting on a procedurally generated voxel terrain by placing physics blocks (plates and
-supports) to build a standing bridge between them. The deck is flat: plates lie side by side, with
-their tops level with the tops of the cubes. A cube is as tall as a support with a plate on it, so
-the deck is 1 m above the floor of the cubes, on supports where the ground is lower. The game is driven either by
+on the two banks of a procedurally generated river by placing physics blocks (plates and
+supports) to build a standing bridge between them. A block can be placed on any column and appears
+directly on top of what is there. The cubes must be linked by a chain of plates that touch side by
+side or lie directly on each other. A cube is as tall as a support with a plate on it, so a flat
+bridge is 1 m above the floor of the cubes, on supports where the ground is lower. The game is driven either by
 a human (keyboard) or by a reinforcement-learning agent via the `godot_rl_agents` addon.
 
 - Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
@@ -25,6 +26,19 @@ Don't install `godot_rl`, start a trainer or test the TCP connection from here. 
 changes with the tests below, which drive the RL interface (`set_action`, `get_obs`, reward,
 `done`) inside Godot. That interface is what the training package depends on: when a change
 alters it, update `docs/trainer_env_wrapper.md` and tell the user.
+
+## IMPORTANT: never change the game without approval
+
+**Never add, change or remove anything in the logic or rules of the game unless the user asked for
+exactly that or approved it first.** This holds even when the change looks necessary, for example
+because the game is too hard to win.
+
+- It covers the map, sizes and physics of blocks, placement, connection, win and loss, limits, reward,
+  actions and observation.
+- If a request seems to need such a change, or leaves a rule open, stop and ask **before** you write
+  the code. Say what the problem is and which options there are.
+- Measuring an option in a separate script is fine. Putting it into the game is not.
+- After an approved change, list every change of the logic in the answer.
 
 ## Running
 
@@ -77,19 +91,19 @@ tools/live/                lets Claude play a game while the user watches, not e
   single `Sync` node **last** so it discovers every agent. Reads `--n_envs` / `NUM_ENVS`.
 
 - **`src/world/environment.gd`** (`class_name BridgeEnvironment`, `Node3D`) — one self-contained
-  environment. Generates the GRID×GRID noise terrain (a `MultiMeshInstance3D` plus a matching
-  `StaticBody3D` of per-column box colliders), picks cube cells with a valley between them that
-  a bridge can cross (`MIN_STACK`, `MAX_STACK`), stacks the two anchor cubes to a common height,
+  environment. Generates the GRID×GRID terrain, a river along z between two flat banks (a
+  `MultiMeshInstance3D` plus a matching `StaticBody3D` of per-column box colliders). Every way
+  across needs a stack of `VALLEY_STACK` supports. Puts one anchor cube on each bank at the river,
   and creates this env's `BuildSystem` + `RLAgent`. `generate_world()` is the per-episode reset;
   all children inherit this node's offset transform.
 
 - **`src/building/board.gd`** (`RefCounted`, no nodes) — the grid state and every rule that
-  needs no physics: filled cells, where a block lands (`resolve`) and may be placed
-  (`can_place`), whether plates link the cubes (`is_linked`), and the reward distance
+  needs no physics: where a block lands (`landing_spot`), whether plates link the cubes
+  (`is_linked`), and the reward distance
   (`compute_gap`). Each `BuildSystem` owns one as `board`.
 
 - **`src/building/block_spec.gd`** (`Resource`) — describes one block type: name, size, color,
-  whether it `connects` the cubes, and its observation channel. The types are the
+  whether it `connects` the cubes, and its value in the observation grid. The types are the
   `src/building/blocks/*.tres` files listed in `build_system.gd::BLOCKS`. No other code names a
   block type.
 
@@ -100,13 +114,13 @@ tools/live/                lets Claude play a game while the user watches, not e
   signal reports any change of cursor, selected type, blocks or state.
 
 - **`src/agent/observation_encoder.gd`** (static functions, no state) — turns the board, the
-  cursor, the selected block type and the motion of the blocks into the observation: a `CHANNELS
-  × SIZE × SIZE` uint8 top-down, channel-major image (heights in `HEIGHT_UNIT` = 0.1 m steps).
-  It only reads the board. Claude's live game prints the same image.
+  cursor, the selected block type and the motion of the blocks into the observation: a `LAYERS ×
+  SIZE × SIZE` uint8 grid of cell types with layers of 0.1 m, counted from the deck, and a small
+  vector. It only reads the board. Claude's live game prints the same observation.
 
 - **`src/agent/rl_agent_controller.gd`** (`AIController3D`) — the RL agent. Action space is one
-  discrete head of size 6 (move ±x/±z, toggle block, place); observation is the encoder's image
-  under obs key `map_2d`; reward is +1 each time the blue↔red connecting distance
+  discrete head of size 6 (move ±x/±z, toggle block, place); observation is the encoder's grid and
+  vector under the obs keys `grid_2d` and `vector`; reward is +1 each time the blue↔red connecting distance
   (`Board.compute_gap`, steps along the grid) reaches a new minimum. On win, collapse or the
   step limit (`reset_after`) it sets `done`/`needs_reset` and `reset()` rebuilds the world in
   the same step, so `get_info()` reports the stored result (`is_success`, `timeout`), not the
@@ -129,14 +143,16 @@ only its own sub-env on done (correct per-env autoreset).
 
 Coordinate convention: integer `Vector3i` grid cells (x, y, z) where y is height in voxels;
 `heights[x][z]` is the terrain top at a column. World positions are cell + 0.5 offsets.
+Placed blocks are stored by spot instead: the same x and z, but y is the bottom of the block in
+levels of 0.1 m.
 **These are local to each environment** — `BuildSystem` must use local node positions (not
 `global_position`) for fall/collapse checks and the ghost, so a world placed at an X/Z
-offset still behaves correctly. The observation image is built from local grid cells, so it
+offset still behaves correctly. The observation is built from local grid cells, so it
 is identical regardless of an environment's offset. Only env index 0 draws the HUD.
 
 ## Where new code goes
 
-`docs/extending.md` has a recipe for each kind of addition: block type, observation channel,
+`docs/extending.md` has a recipe for each kind of addition: block type, observation value,
 action, reward term and game rule. Read it before adding one, and keep it correct when the
 design changes. The rules behind it:
 
@@ -185,7 +201,7 @@ no screen they can see. The game appears on a virtual display that they open fro
 the script prints the agent's observation as text and turns your moves into the agent's actions. You
 must know exactly what the agent knows, so don't print anything else about the game, don't read the
 map in another way, and don't try moves before the live game. The syntax of the moves is at the top
-of the script. `docs/trainer_env_wrapper.md` (Section 5) explains the channels.
+of the script. `docs/trainer_env_wrapper.md` (Section 5) explains the observation.
 
 1. Check that the display is open: port 5979 answers. If not, ask the user to run
    `play_remote.sh <ssh-host> --watch` on their own computer, and wait. At this machine without
@@ -206,9 +222,9 @@ of the script. `docs/trainer_env_wrapper.md` (Section 5) explains the channels.
 
 The user can fly the camera during the game, but the building keys are off.
 
-Tips: a support is 1 m high, so a column needs one for each meter between the ground and the deck (the
-value of channel 1 minus 1). Go around hills above the deck and ground more than 4 m below it: higher stacks often fall.
-At the speed of the live game, stacks of 3 or 4 fall sometimes too, so prefer a route with stacks of 2.
+Tips: a support fills 10 layers, so a column needs one for each 10 empty layers below the deck
+layer. Every way across the river needs stacks of 6 in its middle, and these often fall. So cross
+where the river is narrow.
 Finish the supports of one column without a pause, in one group. To switch type less often, place
 the supports of a valley on the way across and the plates on the way back.
 

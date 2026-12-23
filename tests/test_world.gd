@@ -24,11 +24,33 @@ func _initialize() -> void:
 		_check(env.blue_cell.y, env.red_cell.y, "the cubes stand on one level")
 		_check_cube(env, "the blue cube", env.blue_cell)
 		_check_cube(env, "the red cube", env.red_cell)
-		_check(board.has_route(BridgeEnv.MAX_STACK), true, "a bridge is possible")
-		_check(board.has_route(BridgeEnv.MIN_STACK - 1), false, "there is a valley to cross")
+		_check(board.has_route(BridgeEnv.VALLEY_STACK), true, "a bridge is possible")
+		_check(board.has_route(BridgeEnv.VALLEY_STACK - 1), false, "there is no shallower way across")
+		_check_river(env)
 	env.free()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+## Level banks along both sides, nothing higher, and a river of the full depth between
+## the cubes.
+func _check_river(env: Node) -> void:
+	var bank: int = BridgeEnv.BANK_HEIGHT
+	var last: int = BridgeEnv.GRID - 1
+	var all := []
+	for column in env._heights:
+		all.append_array(column)
+	_check(all.max(), bank, "nothing is higher than the banks")
+	_check(bank + 1 - all.min(), BridgeEnv.VALLEY_STACK, "supports needed at the deepest place")
+	_check(env._heights[0].min(), bank, "the bank of the blue cube is at the edge of the map")
+	_check(env._heights[last].min(), bank, "the bank of the red cube too")
+	for z in BridgeEnv.GRID:
+		var changes := 0
+		for x in last:
+			if (env._heights[x][z] == bank) != (env._heights[x + 1][z] == bank):
+				changes += 1
+		_check(changes, 2, "one river in every row")
+	_check(env._heights[env.blue_cell.x + 1][env.blue_cell.z] < bank, true, "the blue cube stands at the river")
+	_check(env._heights[env.red_cell.x - 1][env.red_cell.z] < bank, true, "the red cube stands at the river")
 
 ## The topmost cube of the column and its collider are as tall as a support with a
 ## plate on it, and their top is level with the top of a plate in the deck.

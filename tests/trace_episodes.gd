@@ -57,7 +57,7 @@ func _run() -> void:
 				action = plan[step] if step < plan.size() else 0
 			agent.set_action({"act": action})
 			await physics_frame
-			var line := "%s|%s|%s" % [agent.get_obs()["map_2d"], agent.get_reward(), agent.done]
+			var line := "%s|%s|%s" % [JSON.stringify(agent.get_obs()), agent.get_reward(), agent.done]
 			ctx.update(line.to_utf8_buffer())
 			total_reward += agent.get_reward()
 			agent.zero_reward()
