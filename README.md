@@ -13,7 +13,7 @@ Godot process hosts **N independent environments** at once (each its own terrain
 cubes and agent), so one process is already a vectorized environment of size N.
 
 - Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
-- Observation: a `6 × 25 × 25` uint8 top-down image (`map_2d`).
+- Observation: an `8 × 25 × 25` uint8 top-down image (`map_2d`).
 - Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
 
 The game scripts are in `src/`. See `CLAUDE.md` for the code
@@ -52,6 +52,16 @@ assets and register the addon scripts; replace `godot` with the path to your God
 
 The first import prints an error about `addons/godot_rl_agents/icon.png`. It is harmless:
 the plugin loads before its icon has been imported.
+
+## Tool for checking the display
+
+Claude Code uses [ImageMagick](https://imagemagick.org) to take screenshots of the virtual
+display (`scripts/play.sh`) and check that the game window looks right. The game itself
+does not need it. On Ubuntu:
+
+```bash
+sudo apt install --no-install-recommends imagemagick
+```
 
 ## Running in the editor
 
