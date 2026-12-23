@@ -2,7 +2,8 @@ extends SceneTree
 ## Lets Claude Code play a game that the user watches in a window. Claude plays
 ## through the RL agent: it gets the agent's observation, printed as text, and its
 ## moves are the agent's actions. Print nothing else about the game here, so that
-## both always know the same.
+## both always know the same. The only exception is the seed of the map, which is
+## needed to play the map again.
 ##
 ## DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --moves_file=<path>
 ##
@@ -10,7 +11,8 @@ extends SceneTree
 ## the file while it runs, until the file contains q (quit).
 ##
 ## Moves: l r u d = cursor -x +x -z +z, t = switch block type, p = place.
-## A number repeats the move after it. Spaces are ignored.
+## A number repeats the move after it. g6,13 = go to column x 6, row z 13, in single
+## cursor moves. Separate it from a number after it by a space.
 
 const MainScene := preload("res://voxel_terrain.tscn")
 const ObservationEncoder := preload("res://src/agent/observation_encoder.gd")
@@ -49,6 +51,7 @@ func _run() -> void:
 	var controls: Label = main.get_node("Env0/HUD").get_child(0).get_child(-1)
 	controls.text = controls.text.get_slice("\n", 0)
 	await _advance(MOVE_FRAMES)
+	print("map_seed=%d" % main.get_node("Env0").map_seed)
 	_print_observation(0)
 
 	var played := 0
@@ -67,6 +70,9 @@ func _run() -> void:
 		var move: String = queue.pop_front()
 		if move == "q":
 			break
+		if move.begins_with("g"):
+			queue = _steps_to(move) + queue
+			continue
 		played += 1
 		_agent.set_action({"act": ACTIONS.find(move)})
 		await _advance(PLACE_FRAMES if move == "p" else MOVE_FRAMES)
@@ -86,18 +92,32 @@ func _new_moves() -> Array[String]:
 
 func _parse_moves(text: String) -> Array[String]:
 	var moves: Array[String] = []
-	var count := ""
-	for c in text.replace(" ", "").replace("\n", ""):
-		if c.is_valid_int():
-			count += c
+	for found in RegEx.create_from_string("(?:(\\d+)\\s*)?(g\\d+,\\d+|\\S)").search_all(text):
+		var move := found.get_string(2)
+		if move.length() == 1 and move not in ACTIONS + "q":
+			printerr("Unknown move '%s' is skipped." % move)
 			continue
-		if c not in ACTIONS + "q":
-			printerr("Unknown move '%s' is skipped." % c)
-			continue
-		for i in (int(count) if count else 1):
-			moves.append(c)
-		count = ""
+		for i in (int(found.get_string(1)) if found.get_string(1) else 1):
+			moves.append(move)
 	return moves
+
+## The cursor moves from where the cursor is to the target of a move such as "g6,13".
+func _steps_to(move: String) -> Array[String]:
+	var steps: Array[String] = []
+	var target := Vector2i(int(move.trim_prefix("g").get_slice(",", 0)), int(move.get_slice(",", 1)))
+	if maxi(target.x, target.y) >= ObservationEncoder.SIZE:
+		printerr("Move '%s' leads off the map and is skipped." % move)
+		return steps
+	var way := target - _cursor(_agent.get_obs()["vector"])
+	for i in absi(way.x):
+		steps.append("r" if way.x > 0 else "l")
+	for i in absi(way.y):
+		steps.append("d" if way.y > 0 else "u")
+	return steps
+
+## Column x and row z of the cursor, from the fractions in the observation.
+func _cursor(vector: Array) -> Vector2i:
+	return Vector2i((Vector2(vector[0], vector[1]) * (ObservationEncoder.SIZE - 1)).round())
 
 func _advance(frames: int) -> void:
 	for i in frames:
@@ -115,6 +135,7 @@ func _print_observation(played: int) -> void:
 	var state := "won" if _agent.bs.is_won() else "collapsed" if _agent.bs.is_collapsed() else "building"
 	print("state=%s moves=%d" % [state, played])
 	var obs: Dictionary = _agent.get_obs()
+	print("cursor: %s" % _cursor(obs["vector"]))
 	for i in ObservationEncoder.VECTOR_NAMES.size():
 		print("%s: %.3f" % [ObservationEncoder.VECTOR_NAMES[i], obs["vector"][i]])
 	print("cells: . empty, # ground, C cube, + next block, = linked plate, p loose plate, s support")

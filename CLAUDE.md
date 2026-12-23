@@ -208,14 +208,16 @@ of the script. `docs/trainer_env_wrapper.md` (Section 5) explains the observatio
    `play_remote.sh <ssh-host> --watch` on their own computer, and wait. At this machine without
    SSH, `scripts/play.sh --watch` opens the same display for a VNC viewer.
 2. Start the live game as a background task, with an empty moves file in a temporary folder. Every
-   game has a new random map, unless you add `--map_seed=<seed>` because the user wants a map again:
+   game has a new random map, unless you add `--map_seed=<seed>` because the user wants a map again.
+   The output starts with the seed of the map (`map_seed=<seed>`). Use it only for that:
 
    ```bash
    DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --moves_file=<file>
    ```
 
 3. Plan the route from the first observation. Then append moves to the file in small groups
-   (`echo "3l p" >> <file>`). About a second after each group the output has the new observation.
+   (`echo "g6,13 2p" >> <file>`). Use `g<x>,<z>` to reach a column, because a forgotten single
+   step shifts all moves after it. About a second after each group the output has the new observation.
    Check it before the next group.
 4. The result stays on screen, so leave it there and tell the user how the game went. Before the
    next game, append `q` to close this one. After the user closes the viewer, check that your game
