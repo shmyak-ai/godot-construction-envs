@@ -4,8 +4,8 @@ A Godot 4.8 reinforcement-learning environment. An agent must connect two cubes
 (blue and red) sitting on a procedurally generated voxel terrain by placing
 physics blocks — flat **plates** and thin **supports** — to build a structure
 that links them and stays standing. Episodes end on a **win** (the cubes are
-connected by plates and the structure is at rest) or a **collapse** (any placed
-block falls or topples).
+connected by plates and the structure is at rest), a **collapse** (any placed
+block falls or topples), or after 1000 steps when an agent plays.
 
 The game is driven either by a human (keyboard) or by an RL agent through the
 [`godot_rl_agents`](https://github.com/edbeeching/godot_rl_agents) addon. A single

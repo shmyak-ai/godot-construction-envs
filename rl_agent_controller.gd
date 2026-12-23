@@ -14,6 +14,7 @@ var world: Node   # BridgeEnvironment (owns this env's world generation / reset)
 
 var _best_gap := 1 << 30
 var _last_episode_won := false
+var _last_episode_timed_out := false
 
 func get_action_space() -> Dictionary:
 	return {"act": {"size": 6, "action_type": "discrete"}}
@@ -39,7 +40,10 @@ func get_reward() -> float:
 ## The world is already reset when Sync calls this, so the result is the stored
 ## one. It is valid only together with `done`, which Sync clears afterwards.
 func get_info() -> Dictionary:
-	return {"is_success": done and _last_episode_won}
+	return {
+		"is_success": done and _last_episode_won,
+		"timeout": done and _last_episode_timed_out,
+	}
 
 func _physics_process(delta):
 	super(delta)  # increments n_steps, sets needs_reset after reset_after
@@ -54,9 +58,12 @@ func _physics_process(delta):
 		# A human player (HUMAN mode, or no trainer connected) has no step limit,
 		# and the result stays on screen until they restart with R.
 		needs_reset = false
-	elif bs.is_won() or bs.is_collapsed():
-		# Episode boundary: end (and self-reset) on win or collapse.
+	elif bs.is_won() or bs.is_collapsed() or n_steps > reset_after:
+		# Episode boundary: end (and self-reset) on win, collapse or step limit.
+		# needs_reset alone is no boundary: Sync also sets it when the trainer
+		# requests a reset.
 		_last_episode_won = bs.is_won()
+		_last_episode_timed_out = not (bs.is_won() or bs.is_collapsed())
 		done = true
 		needs_reset = true
 

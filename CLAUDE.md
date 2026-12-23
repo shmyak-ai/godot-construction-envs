@@ -89,9 +89,10 @@ tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the 
   discrete head of size 6 (move ±x/±z, toggle block, place); observation is the
   `build_system` image under obs key `map_2d`; reward is +1 each time the blue↔red
   connecting distance (`Board.compute_gap`, Chebyshev) reaches a new minimum at a connectable
-  level. On win/collapse it sets `done`/`needs_reset` and `reset()` rebuilds the world in the same
-  step, so `get_info()` reports the stored result, not the current state. With a human player
-  nothing resets by itself: the result stays on screen until R reloads the scene.
+  level. On win, collapse or the step limit (`reset_after`) it sets `done`/`needs_reset` and
+  `reset()` rebuilds the world in the same step, so `get_info()` reports the stored result
+  (`is_success`, `timeout`), not the current state. With a human player nothing resets by
+  itself: the result stays on screen until R reloads the scene.
 
 - **`fly_camera.gd`** (`Camera3D`) — spectator camera (WASD/EQ move, hold RMB to look).
 
@@ -133,7 +134,7 @@ is identical regardless of an environment's offset. Only env index 0 draws the H
 
 ```bash
 godot --headless --path . --script res://tests/test_board.gd                       # grid rules
-godot --headless --path . --script res://tests/test_episode_end.gd                 # win/collapse reporting
+godot --headless --path . --script res://tests/test_episode_end.gd                 # reporting of episode ends
 godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd    # whole game
 ```
 

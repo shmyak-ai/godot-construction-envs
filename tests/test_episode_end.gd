@@ -17,6 +17,10 @@ func _run() -> void:
 	await process_frame    # nodes added before the first frame are not ready yet
 	await _test_trainer_sees_result(BuildSystem.GameState.WON, true)
 	await _test_trainer_sees_result(BuildSystem.GameState.COLLAPSED, false)
+	await _test_trainer_sees_timeout()
+	await _test_win_on_last_step_is_no_timeout()
+	await _test_trainer_reset_is_no_episode_end()
+	await _test_human_has_no_step_limit()
 	await _test_human_keeps_result(BuildSystem.GameState.WON)
 	await _test_human_keeps_result(BuildSystem.GameState.COLLAPSED)
 	print("%d checks, %d failed" % [_checks, _failures])
@@ -38,11 +42,55 @@ func _test_trainer_sees_result(state: int, success: bool) -> void:
 	agent.bs._set_state(state)
 	await physics_frame
 	_check(agent.done, true, "the end is reported")
-	_check(agent.get_info()["is_success"], success, "the result is reported with it")
+	_check(agent.get_info(), {"is_success": success, "timeout": false}, "the result is reported with it")
 	_check(agent.bs.is_won() or agent.bs.is_collapsed(), false, "the world is already reset")
 	agent.set_done_false()
 	await physics_frame
 	_check(agent.get_info()["is_success"], false, "the next episode starts without success")
+	agent.world.free()
+
+func _test_trainer_sees_timeout() -> void:
+	var agent := _make_agent("model")
+	agent.reset_after = 3
+	var heights: Array = agent.bs.board.heights
+	while agent.bs.board.heights == heights:
+		_check(agent.done, false, "no end before the step limit")
+		await physics_frame
+	_check(agent.done, true, "the step limit ends the episode")
+	_check(agent.get_info(), {"is_success": false, "timeout": true}, "the timeout is reported with it")
+	agent.set_done_false()
+	await physics_frame
+	_check(agent.get_info(), {"is_success": false, "timeout": false}, "the next episode starts without timeout")
+	agent.world.free()
+
+func _test_win_on_last_step_is_no_timeout() -> void:
+	var agent := _make_agent("model")
+	agent.reset_after = 0
+	agent.bs._set_state(BuildSystem.GameState.WON)
+	while not agent.done:
+		await physics_frame
+	_check(agent.get_info(), {"is_success": true, "timeout": false}, "a win on the last step is a win")
+	agent.world.free()
+
+## Sync sets needs_reset when the trainer asks for a reset of all environments.
+func _test_trainer_reset_is_no_episode_end() -> void:
+	var agent := _make_agent("model")
+	await physics_frame
+	var heights: Array = agent.bs.board.heights
+	agent.needs_reset = true
+	await physics_frame
+	_check(agent.bs.board.heights != heights, true, "the world is reset")
+	_check(agent.done, false, "a requested reset is not an episode end")
+	agent.world.free()
+
+func _test_human_has_no_step_limit() -> void:
+	var agent := _make_agent("human")
+	agent.reset_after = 3
+	var heights: Array = agent.bs.board.heights
+	for i in 10:
+		await physics_frame
+	_check(agent.bs.board.heights == heights, true, "a human keeps the same world")
+	_check(agent.done, false, "a human game does not time out")
 	agent.world.free()
 
 func _test_human_keeps_result(state: int) -> void:

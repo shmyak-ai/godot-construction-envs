@@ -96,21 +96,31 @@ from Bridge ←):
 
 `obs`, `reward`, `done`, `info` are all **length-N arrays**, index = agent.
 `reward` is float, `done` is bool. (`GodotEnv.step_recv` returns
-`done` for both the `terminated` and `truncated` slots — Bridge does not
-distinguish them.)
+`done` for both the `terminated` and `truncated` slots; `info` tells them apart,
+see below.)
 
 **Autoreset semantics — important.** Bridge resets each sub-env **internally** the
-moment that agent reports `done` (`rl_agent_controller.gd::reset()` rebuilds that
-env's terrain + clears blocks). You do **not** send a per-index reset. Treat it
-like a Gym auto-resetting vector env: when `done[i]` is true, the `obs[i]` you
-receive on subsequent steps belongs to env `i`'s **new** episode. Bookkeep the
-terminal transition on your side from the `done` flag. (There is a known timing
-caveat flagged in `sync.gd:220`; the behavior matches stock `godot_rl`, so reuse
-its conventions rather than inventing new ones.) A `{"type":"reset"}` message
-resets **all** agents at once.
+moment that agent reports `done`: on a win, a collapse, or when the episode runs
+longer than 1000 steps (`reset_after` in the addon's `AIController3D`).
+`rl_agent_controller.gd::reset()` rebuilds that env's terrain + clears blocks.
+You do **not** send a per-index reset. Treat it like a Gym auto-resetting vector
+env: when `done[i]` is true, the `obs[i]` in that same reply already belongs to
+env `i`'s **new** episode. Bookkeep the terminal transition on your side from the
+`done` flag. (There is a known timing caveat flagged in `sync.gd:220`; the behavior
+matches stock `godot_rl`, so reuse its conventions rather than inventing new ones.)
+A `{"type":"reset"}` message resets **all** agents at once.
 
-**`info`** is `{"is_success": bool}`. It is true only in the reply where `done[i]` is true
-and the episode was a win; after a collapse it is false.
+**`info`** says why an episode ended. Both values are false in every reply where
+`done[i]` is false.
+
+| Episode ended by | `is_success` | `timeout` |
+|---|---|---|
+| win | true | false |
+| collapse | false | false |
+| step limit | false | true |
+
+A timeout is a truncation, not a result of the last action. The final observation of an
+episode is never sent, whatever ended it.
 
 ---
 
