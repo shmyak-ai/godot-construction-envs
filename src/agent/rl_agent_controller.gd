@@ -9,6 +9,8 @@ extends AIController3D
 ## Reward: +1 whenever the blue<->red connecting distance reaches a new minimum
 ## at a connectable level, else 0 (see Board.compute_gap).
 
+const ObservationEncoder := preload("res://src/agent/observation_encoder.gd")
+
 var bs: Node      # BuildSystem
 var world: Node   # BridgeEnvironment (owns this env's world generation / reset)
 
@@ -29,10 +31,12 @@ func set_action(action) -> void:
 		5: bs.place()
 
 func get_obs() -> Dictionary:
-	return {"map_2d": bs.build_obs_image().hex_encode()}
+	var image := ObservationEncoder.encode(
+		bs.board, bs.cursor_cell(), bs.current_block_type(), bs.BLOCKS.size())
+	return {"map_2d": image.hex_encode()}
 
 func get_obs_space() -> Dictionary:
-	return {"map_2d": {"size": bs.obs_image_shape(), "space": "box"}}
+	return {"map_2d": {"size": ObservationEncoder.shape(), "space": "box"}}
 
 func get_reward() -> float:
 	return reward

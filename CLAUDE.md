@@ -54,7 +54,7 @@ alters it, update `docs/trainer_env_wrapper.md` and tell the user.
 
 ## Architecture
 
-Seven project scripts in `src/` (everything else under `addons/` is third-party — `godot_ai` MCP
+Eight project scripts in `src/` (everything else under `addons/` is third-party — `godot_ai` MCP
 tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the rest:
 
 ```
@@ -88,17 +88,19 @@ tests/                     run from the command line, not exported
   `src/building/blocks/*.tres` files listed in `build_system.gd::BLOCKS`. No other code names a
   block type.
 
-- **`src/building/build_system.gd`** (`Node3D`) — the game around the board, and the RL observation. Owns
+- **`src/building/build_system.gd`** (`Node3D`) — the game around the board. Owns
   the grid cursor, ghost preview, placement of the physics bodies, and win/lose detection
   (win = `board.is_linked()` and the structure stays still; loss = any block falls or topples). The
   human keyboard path (`_unhandled_input`) and the RL path (`move_cursor`/`toggle_type`/
-  `place`) funnel into the same `_place()`. Also produces the agent's observation:
-  `build_obs_image()` returns a `IMG_CHANNELS × IMG_SIZE × IMG_SIZE` uint8 top-down,
-  channel-major image (heights encoded in `HEIGHT_UNIT` = 0.1 m steps).
+  `place`) funnel into the same `_place()`.
+
+- **`src/agent/observation_encoder.gd`** (static functions, no state) — turns the board, the
+  cursor and the selected block type into the observation: a `CHANNELS × SIZE × SIZE` uint8
+  top-down, channel-major image (heights in `HEIGHT_UNIT` = 0.1 m steps). It only reads the board.
 
 - **`src/agent/rl_agent_controller.gd`** (`AIController3D`) — the RL agent. Action space is one
   discrete head of size 6 (move ±x/±z, toggle block, place); observation is the
-  `build_system` image under obs key `map_2d`; reward is +1 each time the blue↔red
+  encoder's image under obs key `map_2d`; reward is +1 each time the blue↔red
   connecting distance (`Board.compute_gap`, Chebyshev) reaches a new minimum at a connectable
   level. On win, collapse or the step limit (`reset_after`) it sets `done`/`needs_reset` and
   `reset()` rebuilds the world in the same step, so `get_info()` reports the stored result
@@ -147,6 +149,7 @@ is identical regardless of an environment's offset. Only env index 0 draws the H
 
 ```bash
 godot --headless --path . --script res://tests/test_board.gd                       # grid rules
+godot --headless --path . --script res://tests/test_observation_encoder.gd         # observation image
 godot --headless --path . --script res://tests/test_episode_end.gd                 # reporting of episode ends
 godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd    # whole game
 ```

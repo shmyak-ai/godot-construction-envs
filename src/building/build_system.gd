@@ -24,17 +24,8 @@ const COLLAPSE_DIST := 1.0    # moved this far from where placed = toppled
 const V_STILL := 0.15         # speed under this counts as "at rest"
 const STABLE_TIME := 1.0      # must stay connected + still this long to win
 
-# --- RL observation image (godot_rl_agents) --------------------------------
-# A top-down, multi-channel uint8 "image" of the board, one pixel per grid
-# cell (native GRID x GRID, no padding). Each pixel stores a top-surface height
-# in 0.1 m units (0 = empty), matching the smallest object (0.1 m plates) while
-# terrain steps are 1 m.
-const IMG_SIZE := 25
-const IMG_CHANNELS := 6        # terrain, cubes, supports, slabs, cursor, block type
-const HEIGHT_UNIT := 0.1       # discretization: 1 byte = 0.1 m (max 25.5 m)
-
 var _cursor := Vector3i.ZERO
-var _current := 0          # index in BLOCKS of the selected type
+var _current := 0          # see current_block_type()
 var _state: int = GameState.BUILDING
 var _stable_timer := 0.0
 
@@ -209,6 +200,10 @@ func place() -> void:
 	_place()
 	_update_hud()
 
+func cursor_cell() -> Vector3i:
+	return _cursor
+
+## Index in BLOCKS of the selected type.
 func current_block_type() -> int:
 	return _current
 
@@ -230,53 +225,3 @@ func rl_reset() -> void:
 	_stable_timer = 0.0
 	if _ghost:
 		_update_hud()
-
-## [channels, height, width] of the observation image, for get_obs_space().
-func obs_image_shape() -> Array:
-	return [IMG_CHANNELS, IMG_SIZE, IMG_SIZE]
-
-## IMG_CHANNELS x IMG_SIZE x IMG_SIZE uint8 buffer, channel-major, ready to
-## hex_encode() and send under a "..._2d" obs key.
-func build_obs_image() -> PackedByteArray:
-	var buf := PackedByteArray()
-	buf.resize(IMG_CHANNELS * IMG_SIZE * IMG_SIZE)  # resize() zero-fills
-
-	# ch0: terrain top height
-	for x in board.heights.size():
-		for z in board.heights.size():
-			_set_px(buf, 0, x, z, _enc(float(board.heights[x][z])))
-	# ch1: blue/red cube top surfaces (cube base on its column top, 1 m tall)
-	_set_px(buf, 1, board.blue_cell.x, board.blue_cell.z, _enc(float(board.blue_cell.y) + 1.0))
-	_set_px(buf, 1, board.red_cell.x, board.red_cell.z, _enc(float(board.red_cell.y) + 1.0))
-	# ch2 (supports) and ch3 (plates): highest block top per column
-	for cell in board.blocks:
-		var spec := board.blocks[cell]
-		_max_px(buf, spec.obs_channel, cell.x, cell.z, _enc(cell.y + spec.size.y))
-	# ch4: cursor cell, encoded with the height its next block would land at
-	# (climbs as that column fills); >=1 so the cursor is always visible.
-	_set_px(buf, 4, _cursor.x, _cursor.z, maxi(1, _enc(float(board.resolve(_cursor).y))))
-	# ch5: selected block type as a constant plane, spread evenly over 0..255 in
-	# the order of BLOCKS (0 = plate, 255 = support)
-	var type_val := _current * 255 / (BLOCKS.size() - 1)
-	var base := 5 * IMG_SIZE * IMG_SIZE
-	for i in IMG_SIZE * IMG_SIZE:
-		buf[base + i] = type_val
-	return buf
-
-func _enc(height_m: float) -> int:
-	return clampi(int(round(height_m / HEIGHT_UNIT)), 0, 255)
-
-func _px_index(c: int, x: int, z: int) -> int:
-	return c * IMG_SIZE * IMG_SIZE + z * IMG_SIZE + x
-
-func _set_px(buf: PackedByteArray, c: int, x: int, z: int, v: int) -> void:
-	if x < 0 or x >= IMG_SIZE or z < 0 or z >= IMG_SIZE:
-		return
-	buf[_px_index(c, x, z)] = v
-
-func _max_px(buf: PackedByteArray, c: int, x: int, z: int, v: int) -> void:
-	if x < 0 or x >= IMG_SIZE or z < 0 or z >= IMG_SIZE:
-		return
-	var i := _px_index(c, x, z)
-	if v > buf[i]:
-		buf[i] = v

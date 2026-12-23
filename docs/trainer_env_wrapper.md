@@ -153,7 +153,7 @@ arr = np.frombuffer(bytes.fromhex(hex_string), dtype=np.uint8).reshape(6, 25, 25
 ```
 
 **Layout.** Shape `[6, 25, 25]` is `[channel, z, x]` (channel-major, then row `z`,
-then `x`; see `build_system.gd::_px_index`). One pixel per terrain grid cell,
+then `x`; see `observation_encoder.gd::_px_index`). One pixel per terrain grid cell,
 25×25, no padding. Built from **local** grid cells, so the image is identical
 regardless of an environment's world X/Z offset — all N agents share one frame.
 
