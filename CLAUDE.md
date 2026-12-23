@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Godot 4.6 project ("Bridge") where an agent must connect two cubes (blue and red)
+A Godot 4.8 project ("Bridge") where an agent must connect two cubes (blue and red)
 sitting on a procedurally generated voxel terrain by placing physics blocks (plates and
 supports) to build a standing bridge between them. The game is driven either by a human
 (keyboard) or by a reinforcement-learning agent via the `godot_rl_agents` addon.
 
-- Engine: Godot **4.6**, Forward Plus renderer, **Jolt Physics**.
+- Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
 - Main scene: `voxel_terrain.tscn` (`uid://5xfrnni0gg0l`), a one-node scene with
   `voxel_terrain.gd` attached. Nearly everything (environments, terrain, cubes, lighting,
   camera, HUD, build system, RL nodes) is built **in code at runtime**, not in the scene.
@@ -39,7 +39,7 @@ supports) to build a standing bridge between them. The game is driven either by 
 - **Multi-process collectors** — for true parallel collection (threads / Ray actors),
   **export** the game and launch K binaries on ports `11008 + i`:
   `godot --headless --export-release "Linux" build/bridge.x86_64`
-  (needs Godot 4.6 **export templates** installed; see `export_presets.cfg`). Total envs =
+  (needs Godot 4.8 **export templates** installed; see `export_presets.cfg`). Total envs =
   K processes × N in-process agents.
 - `train/collect_smoke.py` is a reference harness (uses `godot_rl`'s `GodotEnv`) showing
   both axes; run it with `~/Godot/godot_rl_agents/.venv/bin/python`.

@@ -1,6 +1,6 @@
 # Bridge
 
-A Godot 4.6 reinforcement-learning environment. An agent must connect two cubes
+A Godot 4.8 reinforcement-learning environment. An agent must connect two cubes
 (blue and red) sitting on a procedurally generated voxel terrain by placing
 physics blocks — flat **plates** and thin **supports** — to build a structure
 that links them and stays standing. Episodes end on a **win** (the cubes are
@@ -12,15 +12,49 @@ The game is driven either by a human (keyboard) or by an RL agent through the
 Godot process hosts **N independent environments** at once (each its own terrain,
 cubes and agent), so one process is already a vectorized environment of size N.
 
-- Engine: Godot **4.6**, Forward Plus renderer, **Jolt Physics**.
+- Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
 - Observation: a `6 × 25 × 25` uint8 top-down image (`map_2d`).
 - Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
 
 See `CLAUDE.md` for the code architecture.
 
+## Installing the addons
+
+The addons are not stored in this repository, so install them once after cloning.
+The project does not work without them.
+
+| Addon | Version | Purpose |
+|---|---|---|
+| [`godot_rl_agents`](https://github.com/edbeeching/godot_rl_agents_plugin) | commit `998c357` | connects the game to a Python trainer |
+| [`godot_ai`](https://github.com/hi-godot/godot-ai) | 4.6.2 | lets an AI assistant control the Godot editor over MCP |
+
+From the project root:
+
+```bash
+tmp=$(mktemp -d)
+git clone https://github.com/edbeeching/godot_rl_agents_plugin "$tmp/rl"
+git -C "$tmp/rl" checkout 998c357
+mkdir -p addons
+cp -r "$tmp/rl/addons/godot_rl_agents" addons/
+
+curl -fL -o "$tmp/godot-ai.zip" \
+  https://github.com/hi-godot/godot-ai/releases/download/v4.6.2/godot-ai-v4-plugin.zip
+unzip "$tmp/godot-ai.zip" -d .
+
+godot --headless --import
+```
+
+Use `godot-ai-v4-plugin.zip`: the similarly named `godot-ai-plugin.zip` in the same
+release does not contain the full addon. The last command makes Godot import the
+assets and register the addon scripts; replace `godot` with the path to your Godot
+4.8 binary if it is not on `PATH`.
+
+The first import prints an error about `addons/godot_rl_agents/icon.png`. It is harmless:
+the plugin loads before its icon has been imported.
+
 ## Running in the editor
 
-Open the project in Godot 4.6 and run the main scene (`voxel_terrain.tscn`). The
+Open the project in Godot 4.8 and run the main scene (`voxel_terrain.tscn`). The
 run mode is the `CONTROL_MODE` variable at the top of `voxel_terrain.gd`:
 
 - `Sync.ControlModes.HUMAN` — play by hand (auto-runs a **single** environment).
@@ -36,9 +70,9 @@ with `--n_envs=<N>`.
 A trainer that collects experience in parallel launches **exported binaries**
 (one per collector/process), so you need to export the game once.
 
-1. **Install export templates** for Godot 4.6 (one-time, the usual blocker):
+1. **Install export templates** for Godot 4.8 (one-time, the usual blocker):
    in the editor, *Editor → Manage Export Templates → Download and Install*.
-   They must match your editor version (e.g. 4.6.3). Until installed, export is
+   They must match your editor version (e.g. 4.8). Until installed, export is
    disabled.
 2. **Export from the GUI** (recommended): *Project → Export…* — the `Linux`
    preset is already present (from `export_presets.cfg`) with its path set to
@@ -47,15 +81,15 @@ A trainer that collects experience in parallel launches **exported binaries**
    this produces a single self-contained `build/bridge.x86_64` (untick **Embed
    PCK** if you'd rather have a separate `build/bridge.pck` beside it).
 3. **Or export headlessly** from a terminal. `godot` is usually not on `PATH`, so
-   call your Godot 4.6 binary directly (adjust the name to yours):
+   call your Godot 4.8 binary directly (adjust the name to yours):
 
    ```bash
    mkdir -p build
-   ~/Godot/<godot-4.6-binary> --headless --export-release "Linux" build/bridge.x86_64
+   ~/Godot/<godot-4.8-binary> --headless --export-release "Linux" build/bridge.x86_64
    ```
 
    Optionally symlink it so the bare `godot` command works:
-   `ln -s ~/Godot/<godot-4.6-binary> ~/.local/bin/godot`.
+   `ln -s ~/Godot/<godot-4.8-binary> ~/.local/bin/godot`.
 4. The trainer points at the binary **without** the suffix — `godot_rl`'s
    `GodotEnv` appends `.x86_64` itself:
 
