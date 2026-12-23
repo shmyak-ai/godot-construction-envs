@@ -8,22 +8,7 @@ extends SceneTree
 
 const EnvScript := preload("res://src/world/environment.gd")
 const EPISODES := 60
-const MAX_STEPS := 400     # per episode, before it is cut off
-
-## Stands in for the agent's world. The agent resets the world in the step that
-## ends an episode, so this is the only place where the result is still visible.
-class ResetRecorder extends Node:
-	var env: Node
-	var bs: Node
-	var wins := 0
-	var collapses := 0
-
-	func generate_world() -> void:
-		if bs.is_won():
-			wins += 1
-		elif bs.is_collapsed():
-			collapses += 1
-		env.generate_world()
+const MAX_STEPS := 1000    # per episode, before it is cut off
 
 func _initialize() -> void:
 	_run()
@@ -36,10 +21,6 @@ func _run() -> void:
 	env.setup()
 	var agent: Node = env.find_child("RLAgent", true, false)
 	agent.set_heuristic("model")
-	var recorder := ResetRecorder.new()
-	recorder.env = env
-	recorder.bs = agent.bs
-	agent.world = recorder
 
 	# The policy has its own generator so it doesn't disturb world generation.
 	var rng := RandomNumberGenerator.new()
@@ -50,12 +31,19 @@ func _run() -> void:
 
 	for episode in EPISODES:
 		var plan := _bridge_actions(env.blue_cell, env.red_cell, env._heights)
+		# The plan starts with a plate selected, but the last episode can leave another type.
+		if agent.bs.current_block_type() != 0:
+			plan.push_front(4)
+		var planned := 0
 		for step in MAX_STEPS:
 			# Even episodes build a straight bridge to the red cube, odd ones act randomly.
 			var action := rng.randi_range(0, 5)
 			if episode % 2 == 0:
-				action = plan[step] if step < plan.size() else 0
-			agent.set_action({"act": action})
+				action = plan[planned] if planned < plan.size() else 0
+			# The plan waits until it can place, the random actions don't.
+			if episode % 2 == 1 or action != 5 or agent.bs.can_place():
+				agent.set_action({"act": action})
+				planned += 1
 			await physics_frame
 			var line := "%s|%s|%s" % [JSON.stringify(agent.get_obs()), agent.get_reward(), agent.done]
 			ctx.update(line.to_utf8_buffer())
@@ -66,9 +54,7 @@ func _run() -> void:
 				break
 		agent.reset()
 
-	print("episodes=%d wins=%d collapses=%d reward=%.0f hash=%s" % [
-		EPISODES, recorder.wins, recorder.collapses, total_reward, ctx.finish().hex_encode()])
-	recorder.free()
+	print("episodes=%d reward=%.0f hash=%s" % [EPISODES, total_reward, ctx.finish().hex_encode()])
 	quit()
 
 ## Actions that walk the cursor from one cube to the other, first along x, and

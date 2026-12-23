@@ -35,7 +35,8 @@ removed.
 | support | 0.1 m × 0.1 m | 1 m (10 layers) | no |
 
 **Placement.** A block can be placed on every column, in any order of types. It appears directly on
-top of the highest block, cube or ground of the column.
+top of the highest block, cube or ground of the column. The next block can be placed only when every
+block has stayed at or below 0.15 m/s for 0.25 s. The cursor and the block type can change meanwhile.
 
 **Link.** A chain of plates must link the cubes. Two plates are linked when they lie side by side on
 the same level, or directly on top of each other. A cube is linked to a plate that lies on it, or
@@ -44,7 +45,7 @@ beside it with its top level with the top of the cube. Corners don't link.
 **End.**
 
 - Won: the cubes are linked and every block stays still for 1 second.
-- Collapsed: a block moves more than 1 m from the place where it was put.
+- Collapsed: a block moves more than 0.1 m from the place where it was put.
 - A live game has no step limit, so the value for the steps left stays at 1.
 
 ## Moves
@@ -54,7 +55,7 @@ beside it with its top level with the top of the cube. Corners don't link.
 | `l` `r` | cursor −x, +x |
 | `u` `d` | cursor −z, +z |
 | `t` | switch the block type (plate, support) |
-| `p` | place a block |
+| `p` | place a block, as soon as the blocks are stable |
 | `g6,13` | go to column x 6, row z 13 |
 | `q` | quit |
 

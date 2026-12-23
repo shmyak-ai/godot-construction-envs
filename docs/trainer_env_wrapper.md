@@ -137,17 +137,21 @@ episode is never sent, whatever ended it.
 | 4 | toggle block type (plate ↔ support) |
 | 5 | place current block |
 
-Every action changes the state:
+Every action changes the state, except placing while the blocks are not stable:
 
 - A cursor that moves past the edge of the terrain goes on at the opposite edge.
 - A block can be placed on every column, in any order of types. It appears directly on top of the
   highest block, cube or ground of the column. Blocks can't be removed.
+- After a placement, the next block can be placed only when every block has stayed at or below
+  0.15 m/s for 0.25 s without a break, which takes at least 15 physics frames. Until then action 5
+  does nothing, and `vector[8]` is 0. The other actions work, and the steps count toward the step
+  limit.
 
 The bridge is complete when a chain of plates links the cubes. Two plates are linked when they lie
 side by side on the same level, or directly on top of each other. A cube is linked to a plate that
 lies on it, or beside it with its top level with the top of the cube. Plates that touch only at a
 corner don't link, and a support between two plates doesn't link them. To win, the structure must
-then stay still for one second. A block that moves more than 1 m from its place is a collapse.
+then stay still for one second. A block that moves more than 0.1 m from its place is a collapse.
 
 **Action encoding on the wire.** The `action` field is a list **per agent** of
 action-head dicts: `[{"act": 3}, {"act": 0}, …]` (length N, values are plain
@@ -161,7 +165,7 @@ at the river. The deck is the level of the cube tops.
 **Observation space** (per agent), two parts:
 
 ```
-{"grid_2d": {"size": [65, 25, 25], "space": "box"}, "vector": {"size": [8], "space": "box"}}
+{"grid_2d": {"size": [65, 25, 25], "space": "box"}, "vector": {"size": [9], "space": "box"}}
 ```
 
 **`grid_2d`** is a 3D grid with the type of what fills each cell. Because the key contains `"2d"`,
@@ -189,7 +193,7 @@ are below the deck, and layers 61 to 64 are above it. What is higher is not show
 | 5 | loose plate |
 | 6 | support |
 
-**`vector`** is a JSON array of 8 floats:
+**`vector`** is a JSON array of 9 floats:
 
 | index | value | range |
 |---|---|---|
@@ -200,6 +204,7 @@ are below the deck, and layers 61 to 64 are above it. What is higher is not show
 | 5 | largest speed of a block, in m/s | 0 to 1 |
 | 6 | time that the finished bridge has stood still, as a fraction of the 1 s it has to | 0 to 1 |
 | 7 | steps left, as a fraction of the step limit | 0 to 1 |
+| 8 | 1 if a block can be placed now, 0 if the blocks are not stable yet | 0 or 1 |
 
 **Caveats for training on this:**
 
@@ -230,7 +235,7 @@ env = GodotEnv(
     convert_action_space=False,
 )
 assert env.num_envs == 8            # == n_agents reported by Bridge
-obs, info = env.reset()             # obs: list of {"grid_2d": np.uint8[65,25,25], "vector": [8 floats]}
+obs, info = env.reset()             # obs: list of {"grid_2d": np.uint8[65,25,25], "vector": [9 floats]}
 action = [[a for _ in range(env.num_envs)]]   # one head, N agents
 obs, reward, term, trunc, info = env.step(action)
 env.close()

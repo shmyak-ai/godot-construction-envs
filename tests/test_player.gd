@@ -47,6 +47,7 @@ func _run() -> void:
 
 	cursor_text = hud._cursor.text
 	_press(KEY_ENTER)
+	_check_wait_for_stable_blocks(bs)
 	_press(KEY_KP_ENTER)
 	_check(bs.board.blocks.size(), 2, "both Enter keys place a block")
 	_check(hud._cursor.text != cursor_text, true, "the HUD shows the new landing height")
@@ -71,6 +72,27 @@ func _run() -> void:
 	_check(_make_env(1).has_node("HUD"), false, "only the first environment has a HUD")
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+## Call after the first block is placed. Leaves the game ready for the next block.
+func _check_wait_for_stable_blocks(bs: Node) -> void:
+	_check(bs.can_place(), false, "a new block has to settle first")
+	_press(KEY_ENTER)
+	_check(bs.board.blocks.size(), 1, "no placing before that")
+	var cursor: Vector3i = bs.cursor_cell()
+	_press(KEY_LEFT)
+	_check(bs.cursor_cell() != cursor, true, "but the cursor moves")
+	_press(KEY_RIGHT)
+	_press(KEY_TAB)
+	_check(bs.current_block_type(), 1, "and the block type changes")
+	bs.toggle_type()
+	bs._physics_process(BuildSystem.SETTLE_TIME)
+	_check(bs.can_place(), true, "blocks that were still long enough are stable")
+	var body: RigidBody3D = bs._blocks[0]["node"]
+	body.linear_velocity = Vector3(2.0 * BuildSystem.V_STILL, 0, 0)
+	bs._physics_process(BuildSystem.SETTLE_TIME)
+	_check(bs.can_place(), false, "a moving block forbids placing again")
+	body.linear_velocity = Vector3.ZERO
+	bs._physics_process(BuildSystem.SETTLE_TIME)
 
 ## Make the terrain flat, with the deck two levels above it and the cubes away from
 ## the edge, so that the checks don't depend on the random map.

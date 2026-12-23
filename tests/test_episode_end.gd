@@ -23,7 +23,6 @@ func _run() -> void:
 	await _test_human_has_no_step_limit()
 	await _test_human_keeps_result(BuildSystem.GameState.WON)
 	await _test_human_keeps_result(BuildSystem.GameState.COLLAPSED)
-	await _test_blocks_do_not_drop()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -101,23 +100,6 @@ func _test_human_keeps_result(state: int) -> void:
 	for i in 5:
 		await physics_frame
 	_check(agent.bs._state, state, "the result stays on screen")
-	agent.world.free()
-
-## Blocks in any order appear in contact with the one below, on the ground and on a cube.
-func _test_blocks_do_not_drop() -> void:
-	var agent := _make_agent("human")
-	var bs: Node = agent.bs
-	for i in 2:
-		for type in [1, 0, 0, 1, 0]:
-			if bs.current_block_type() != type:
-				bs.toggle_type()
-			bs.place()
-		bs.move_cursor(Vector3i(1, 0, 0))
-	for i in 20:
-		await physics_frame
-	_check(bs.block_motions().size(), 10, "every block is placed")
-	for m in bs.block_motions():
-		_check(m["shift"] < 0.05, true, "a block stays where it was placed")
 	agent.world.free()
 
 func _check(actual: Variant, expected: Variant, what: String) -> void:

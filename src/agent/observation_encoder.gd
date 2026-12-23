@@ -23,7 +23,7 @@ const LINKED := 4              # a plate that a chain of plates links to a cube
 
 const VECTOR_NAMES: Array[String] = [
 	"cursor x", "cursor z", "landing height", "block type", "shift", "speed",
-	"time at rest", "steps left"]
+	"time at rest", "steps left", "can place"]
 const MAX_SPEED := 1.0         # m/s, shown as 1 in the vector
 
 ## [layers, z, x] of the grid.
@@ -54,9 +54,10 @@ static func encode_grid(board: Board, cursor: Vector3i, selected: BlockSpec) -> 
 ## The values named in VECTOR_NAMES, all in -1..1. `selected` is the index of the selected
 ## block type out of `type_count`. `motions` comes from build_system.gd::block_motions().
 ## `rest` and `steps_left` are fractions of the time a finished bridge has to stand still
-## and of the step limit.
+## and of the step limit. `can_place` tells whether a block can be placed now.
 static func encode_vector(board: Board, cursor: Vector3i, selected: int, type_count: int,
-		motions: Array[Dictionary], rest: float, steps_left: float) -> Array[float]:
+		motions: Array[Dictionary], rest: float, steps_left: float,
+		can_place: bool) -> Array[float]:
 	var shift := 0.0
 	var speed := 0.0
 	for m in motions:
@@ -72,6 +73,7 @@ static func encode_vector(board: Board, cursor: Vector3i, selected: int, type_co
 		minf(speed / MAX_SPEED, 1.0),
 		clampf(rest, 0.0, 1.0),
 		clampf(steps_left, 0.0, 1.0),
+		1.0 if can_place else 0.0,
 	]
 
 ## Level of the lowest layer of the grid.

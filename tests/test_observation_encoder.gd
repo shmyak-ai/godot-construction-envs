@@ -95,12 +95,12 @@ func _test_vector() -> void:
 		{"cell": Vector3i.ZERO, "shift": 0.25, "speed": 0.0},
 		{"cell": Vector3i.ZERO, "shift": 0.125, "speed": 0.5},
 	]
-	_check(ObservationEncoder.encode_vector(b, Vector3i(6, 7, 12), 1, 2, motions, 0.5, 0.75),
-		[0.25, 0.5, -60.0 / 65.0, 1.0, 0.25, 0.5, 0.5, 0.75], "all values")
+	_check(ObservationEncoder.encode_vector(b, Vector3i(6, 7, 12), 1, 2, motions, 0.5, 0.75, true),
+		[0.25, 0.5, -60.0 / 65.0, 1.0, 0.25, 0.5, 0.5, 0.75, 1.0], "all values")
 	motions[0]["shift"] = 9.0
 	motions[1]["speed"] = 9.0
-	var vector := ObservationEncoder.encode_vector(b, Vector3i(24, 7, 0), 0, 2, motions, 2.0, -1.0)
-	_check(vector.slice(3), [0.0, 1.0, 1.0, 1.0, 0.0], "values are limited")
+	var vector := ObservationEncoder.encode_vector(b, Vector3i(24, 7, 0), 0, 2, motions, 2.0, -1.0, false)
+	_check(vector.slice(3), [0.0, 1.0, 1.0, 1.0, 0.0, 0.0], "values are limited")
 	_check(vector.size(), ObservationEncoder.VECTOR_NAMES.size(), "one name per value")
 
 func _check(actual: Variant, expected: Variant, what: String) -> void:

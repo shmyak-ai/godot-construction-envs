@@ -13,7 +13,7 @@ Godot process hosts **N independent environments** at once (each its own terrain
 cubes and agent), so one process is already a vectorized environment of size N.
 
 - Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
-- Observation: a `65 × 25 × 25` uint8 grid of cell types (`grid_2d`) and 8 floats (`vector`).
+- Observation: a `65 × 25 × 25` uint8 grid of cell types (`grid_2d`) and 9 floats (`vector`).
 - Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
 
 The game scripts are in `src/`. See `CLAUDE.md` for the code

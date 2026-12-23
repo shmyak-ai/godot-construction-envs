@@ -10,7 +10,8 @@ extends SceneTree
 ## Every game has a new random map, unless --map_seed=<seed> is given. The game plays the moves that are appended to
 ## the file while it runs, until the file contains q (quit).
 ##
-## Moves: l r u d = cursor -x +x -z +z, t = switch block type, p = place.
+## Moves: l r u d = cursor -x +x -z +z, t = switch block type, p = place, as soon as
+## the blocks are stable.
 ## A number repeats the move after it. g6,13 = go to column x 6, row z 13, in single
 ## cursor moves. Separate it from a number after it by a space.
 
@@ -73,6 +74,10 @@ func _run() -> void:
 		if move.begins_with("g"):
 			queue = _steps_to(move) + queue
 			continue
+		while move == "p" and not _agent.bs.can_place() and not _is_over():
+			await _advance(1)
+		if _is_over():
+			break
 		played += 1
 		_agent.set_action({"act": ACTIONS.find(move)})
 		await _advance(PLACE_FRAMES if move == "p" else MOVE_FRAMES)

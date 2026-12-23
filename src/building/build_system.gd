@@ -2,7 +2,8 @@ extends Node3D
 ## Bridge build system: a 1 m grid cursor, a ghost preview, and placement of
 ## two physics block types (plate / support). Watches for the win (plates link
 ## the blue and red cubes and the structure stays standing) and the loss (any
-## placed block falls or topples = collapse).
+## placed block falls or topples = collapse). A new block can be placed only while the
+## others are stable.
 
 ## The cursor, the selected type, the placed blocks or the state has changed.
 signal changed
@@ -22,14 +23,18 @@ var board := Board.new()         # grid state and rules (terrain, cubes, blocks)
 enum GameState { BUILDING, WON, COLLAPSED }
 
 const FAIL_Y := -3.0          # below this = block fell off the world
-const COLLAPSE_DIST := 1.0    # moved this far from where placed = toppled
+const COLLAPSE_DIST := 0.1    # moved this far from where placed = collapse
 const V_STILL := 0.15         # speed under this counts as "at rest"
 const STABLE_TIME := 1.0      # must stay connected + still this long to win
+## All blocks must be still this long before the next one can be placed. A new block starts
+## at speed 0, so a check of the speed alone would pass at once.
+const SETTLE_TIME := 0.25
 
 var _cursor := Vector3i.ZERO
 var _current := 0          # see current_block_type()
 var _state: int = GameState.BUILDING
 var _stable_timer := 0.0
+var _settle_timer := 0.0   # how long all blocks have been still since the last placement
 
 var _blocks := []          # [{node: RigidBody3D, spawn: Vector3, cell: Vector3i}], cell = spot in Board
 
@@ -41,8 +46,11 @@ func _ready() -> void:
 
 # --- Placement -------------------------------------------------------------
 
-## Put a block of the selected type on top of the column under the cursor.
+## Put a block of the selected type on top of the column under the cursor. Does nothing
+## while can_place() is false.
 func place() -> void:
+	if not can_place():
+		return
 	var spec := BLOCKS[_current]
 
 	var body := RigidBody3D.new()
@@ -71,7 +79,12 @@ func place() -> void:
 	add_child(body)
 
 	_blocks.append({"node": body, "spawn": pos, "cell": spot})
+	_settle_timer = 0.0
 	changed.emit()
+
+## True when no block is placed yet or all blocks have been still for SETTLE_TIME.
+func can_place() -> bool:
+	return _blocks.is_empty() or _settle_timer >= SETTLE_TIME
 
 ## Center of a block that stands at a spot of the board.
 func _world_pos(spot: Vector3i, spec: BlockSpec) -> Vector3:
@@ -94,7 +107,9 @@ func _physics_process(delta: float) -> void:
 			_set_state(GameState.COLLAPSED)
 			return
 
-	if board.is_linked() and _all_still():
+	var still := _all_still()
+	_settle_timer = _settle_timer + delta if still else 0.0
+	if board.is_linked() and still:
 		_stable_timer += delta
 		if _stable_timer >= STABLE_TIME:
 			_set_state(GameState.WON)
@@ -180,4 +195,5 @@ func rl_reset() -> void:
 	_cursor = board.blue_cell
 	_state = GameState.BUILDING
 	_stable_timer = 0.0
+	_settle_timer = 0.0
 	changed.emit()

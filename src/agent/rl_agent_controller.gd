@@ -4,7 +4,7 @@ extends AIController3D
 ## block type, and place plates/supports to link the blue and red cubes.
 ##
 ## Observation: a 65 x 25 x 25 uint8 grid with the type of what fills each cell, and a
-## vector of 8 numbers (see observation_encoder.gd).
+## vector of 9 numbers (see observation_encoder.gd).
 ## Action: one discrete head of size 6 (move +/-x, +/-z, toggle, place).
 ## Reward: +1 whenever the blue<->red connecting distance reaches a new minimum
 ## else 0 (see Board.compute_gap).
@@ -39,7 +39,7 @@ func get_obs() -> Dictionary:
 			bs.board, bs.cursor_cell(), bs.BLOCKS[type]).hex_encode(),
 		"vector": ObservationEncoder.encode_vector(
 			bs.board, bs.cursor_cell(), type, bs.BLOCKS.size(), bs.block_motions(),
-			bs.rest_fraction(), steps_left),
+			bs.rest_fraction(), steps_left, bs.can_place()),
 	}
 
 ## godot_rl sends a box as bytes only if its key contains "2d".
