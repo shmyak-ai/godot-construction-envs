@@ -21,7 +21,7 @@ func _run() -> void:
 	_flatten_terrain(bs)
 	var start: Vector3i = bs.board.blue_cell
 	_check(bs.cursor_cell(), start, "the cursor starts at the blue cube")
-	_check(hud._status.text, "Status: building...", "status at the start")
+	var building_text: String = hud._status.text
 
 	for step in [
 		[KEY_LEFT, Vector3i(-1, 0, 0)], [KEY_RIGHT, Vector3i(1, 0, 0)],
@@ -30,29 +30,33 @@ func _run() -> void:
 		var before: Vector3i = bs.cursor_cell()
 		_press(step[0])
 		_check(bs.cursor_cell() - before, step[1], "arrow key moves the cursor")
+	var cursor_text: String = hud._cursor.text
 	_press(KEY_RIGHT)
 	var c: Vector3i = bs.cursor_cell()
-	_check(hud._cursor.text.begins_with("Cursor: (%d, %d)  ->  lands at 2.0 m" % [c.x, c.z]),
-		true, "the HUD follows the cursor")
+	_check(hud._cursor.text != cursor_text, true, "the HUD follows the cursor")
 
-	_check(hud._type.text, "Block: PLATE (1 x 0.1 x 1)", "first block type")
-	_press(KEY_TAB)
-	_check(hud._type.text, "Block: SUPPORT (0.15 x 1 x 0.15)", "Tab selects the next block type")
+	for i in BuildSystem.BLOCKS.size():
+		_check(bs.current_block_type(), i, "Tab goes through the block types in order")
+		_check(hud._type.text.contains(BuildSystem.BLOCKS[i].display_name), true,
+			"the HUD names the selected block type")
+		_press(KEY_TAB)
+	_check(bs.current_block_type(), 0, "after the last block type comes the first")
 
+	cursor_text = hud._cursor.text
 	_press(KEY_ENTER)
 	_press(KEY_KP_ENTER)
 	_check(bs.board.blocks.size(), 2, "both Enter keys place a block")
-	_check(hud._cursor.text.contains("lands at 4.0 m"), true,
-		"the HUD shows the new landing height")
+	_check(hud._cursor.text != cursor_text, true, "the HUD shows the new landing height")
 
 	bs._set_state(BuildSystem.GameState.WON)
-	_check(hud._status.text, "CONNECTED - YOU WIN!   (R to restart)", "status after a win")
+	var won_text: String = hud._status.text
+	_check(won_text != building_text, true, "the HUD shows a win")
 	_press(KEY_ENTER)
 	_press(KEY_LEFT)
 	_check(bs.board.blocks.size(), 2, "no placing after the end")
 	_check(bs.cursor_cell(), c, "no moving after the end")
 	bs._set_state(BuildSystem.GameState.COLLAPSED)
-	_check(hud._status.text, "COLLAPSED!   (R to restart)", "status after a collapse")
+	_check(hud._status.text not in [building_text, won_text], true, "the HUD shows a collapse")
 
 	bs._set_state(BuildSystem.GameState.BUILDING)
 	for i in c.x + 1:

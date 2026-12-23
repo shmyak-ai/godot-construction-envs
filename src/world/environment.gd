@@ -107,7 +107,7 @@ func _make_heights() -> void:
 		_heights.append(row)
 	for z in GRID:
 		# Far apart in the noise, so that course and width don't follow each other.
-		var middle := GRID / 2.0 + clampf(noise.get_noise_2d(z, 100.0) * 8.0, -4.0, 4.0)
+		var middle := GRID / 2.0 + clampf(noise.get_noise_2d(z, 100.0) * 11.0, -6.0, 6.0)
 		var half_width := 3.5 + clampf(noise.get_noise_2d(z, 200.0) * 3.0, -1.5, 1.5)
 		for x in GRID:
 			var off := absf(x + 0.5 - middle) / half_width    # 0 in the middle, 1 at the bank
