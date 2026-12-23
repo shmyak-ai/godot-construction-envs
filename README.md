@@ -112,8 +112,6 @@ A trainer that collects experience in parallel launches **exported binaries**
    GodotEnv(env_path="path/to/Bridge/build/bridge", port=11008, n_envs=8, show_window=False)
    ```
 
-Tip: add `build/` to `.gitignore` — the exported binary is a build artifact.
-
 ## Training against it
 
 Each collector launches one binary on its own port (`11008 + i`) and talks the

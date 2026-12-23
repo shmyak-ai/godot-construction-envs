@@ -1,0 +1,98 @@
+---
+name: play
+description: Claude plays one live game of Bridge while the user watches it in a window. Use when the user says "play", asks for a game or another game, or wants a map played again by its seed. Not for keyboard play by the user, replays, tests or training.
+---
+
+# Play a live game
+
+You play one game yourself, live, while the user watches. Don't start the keyboard mode, a replay or
+a trainer.
+
+`tools/live/play.gd` runs the real game and plays the moves you send. You play through the RL agent:
+the script prints the agent's observation as text and turns your moves into the agent's actions.
+
+## What you may know
+
+You must know exactly what the agent knows, and find your own way to play:
+
+- Don't print anything else about the game, don't read the map in another way, and don't try moves
+  before the live game.
+- Never write strategies, tips or lessons from a game into this skill or any other file.
+
+## The game
+
+**Goal.** Connect the two cubes, one on each bank of a river, with a bridge that stands.
+
+**Map.** 25 × 25 columns of 1 m × 1 m, x from 0 to 24 and z from 0 to 24. The river runs along z.
+The cursor starts at the blue cube.
+
+**Blocks.** The number of blocks is not limited. Placed blocks are physics bodies and can't be
+removed.
+
+| Block | Width | Height | Links the cubes |
+|---|---|---|---|
+| plate | 1 m × 1 m | 0.1 m (1 layer) | yes |
+| support | 0.1 m × 0.1 m | 1 m (10 layers) | no |
+
+**Placement.** A block can be placed on every column, in any order of types. It appears directly on
+top of the highest block, cube or ground of the column.
+
+**Link.** A chain of plates must link the cubes. Two plates are linked when they lie side by side on
+the same level, or directly on top of each other. A cube is linked to a plate that lies on it, or
+beside it with its top level with the top of the cube. Corners don't link.
+
+**End.**
+
+- Won: the cubes are linked and every block stays still for 1 second.
+- Collapsed: a block moves more than 1 m from the place where it was put.
+- A live game has no step limit, so the value for the steps left stays at 1.
+
+## Moves
+
+| Move | Effect |
+|---|---|
+| `l` `r` | cursor −x, +x |
+| `u` `d` | cursor −z, +z |
+| `t` | switch the block type (plate, support) |
+| `p` | place a block |
+| `g6,13` | go to column x 6, row z 13 |
+| `q` | quit |
+
+A number repeats the move after it: `2p` places two blocks. Put a space between `g6,13` and a number
+after it. A cursor that moves past the edge goes on at the opposite edge.
+
+## Observation
+
+Each report has the state, the cursor, the values of the vector and the grid. The grid is printed in
+layers of 0.1 m from the top down, with x to the right and z down. Equal layers next to each other
+are printed once. Layer 60 is the deck: a plate there is level with the tops of the cubes.
+
+`.` empty, `#` ground, `C` cube, `+` where the next block would go, `=` plate linked to a cube,
+`p` loose plate, `s` support
+
+The grid shows where blocks were placed. Only the vector shows whether they moved. Section 5 of
+`docs/trainer_env_wrapper.md` explains each value of the vector.
+
+## Steps
+
+1. Check that the display is open: port 5979 answers. The user mostly works over SSH and can't see
+   the screen of this machine, so the game appears on a virtual display. If the port does not
+   answer, ask the user to run `play_remote.sh <ssh-host> --watch` on their own computer, and wait.
+   At this machine without SSH, `scripts/play.sh --watch` opens the same display for a VNC viewer.
+2. Start the game as a background task, with an empty moves file in a temporary folder:
+
+   ```bash
+   DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --moves_file=<file>
+   ```
+
+   Every game has a new random map. Add `--map_seed=<seed>` only if the user wants a map again. The
+   output starts with the seed of the map. Use it only for that.
+3. Read the first observation. Then append moves to the file in small groups
+   (`echo "g6,13 2p" >> <file>`). Use `g<x>,<z>` to reach a column, because a forgotten single step
+   shifts all moves after it. About a second after each group is played, the output has the new
+   observation. Read it before you send the next group.
+4. When the game has ended, tell the user the result and the seed. The result stays on screen, so
+   leave it there. Before the next game, append `q` to close this one. After the user closes the
+   viewer, check that your game process has ended, and stop it if not.
+
+The user can fly the camera during the game, but the building keys are off.

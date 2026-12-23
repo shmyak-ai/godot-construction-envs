@@ -156,9 +156,7 @@ ints). If you use `GodotEnv.step(action)`, it expects `action` as
 has a single head, so pass `[[a_0, a_1, …, a_{N-1}]]`.
 
 **The map.** A river runs along z between two flat banks, and one cube stands on each bank, right
-at the river. The deck is the level of the cube tops. Below a flat bridge, the banks need 1 support
-per column. In the middle of the river a column needs 6, next to the banks at least 2. There is no
-shallower way across. Stacks of 5 or 6 often fall.
+at the river. The deck is the level of the cube tops.
 
 **Observation space** (per agent), two parts:
 
@@ -179,7 +177,7 @@ grid = np.frombuffer(bytes.fromhex(hex_string), dtype=np.uint8).reshape(65, 25, 
 A cell is 1 m × 1 m wide and 0.1 m high: a plate fills 1 cell, a support 10. The grid covers the
 whole map, in **local** cells, so an environment's world offset doesn't change it. Its height is
 counted from the deck: a plate of a flat bridge is always in layer 60 (`DECK_LAYER`). Layers 0 to 59
-hold a stack of 6 supports, and layers 61 to 64 are above the deck. What is higher is not shown.
+are below the deck, and layers 61 to 64 are above it. What is higher is not shown.
 
 | value | cell |
 |---|---|
@@ -213,8 +211,6 @@ hold a stack of 6 supports, and layers 61 to 64 are above the deck. What is high
   ground directly under it.
 - **The grid shows where blocks were placed,** not where they are after they moved. Only the vector
   shows motion.
-- **Motion warns of a collapse.** A high stack that keeps moving may fall a few seconds later, but
-  some stacks sway for a long time without falling, so don't rely on the speed becoming 0.
 - **Not in the obs:** `compute_gap`. Win / collapse surface only via the `done` flag and
   `info.is_success` (Section 4).
 
