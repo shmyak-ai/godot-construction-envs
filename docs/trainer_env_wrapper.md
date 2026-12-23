@@ -101,7 +101,7 @@ from Bridge ←):
 see below.)
 
 **Autoreset semantics — important.** Bridge resets each sub-env **internally** the
-moment that agent reports `done`: on a win, a collapse, or when the episode runs
+moment that agent reports `done`: on a win, a collapse, when the blocks run out, or when the episode runs
 longer than 1000 steps (`reset_after` in the addon's `AIController3D`).
 `rl_agent_controller.gd::reset()` rebuilds that env's terrain + clears blocks.
 You do **not** send a per-index reset. Treat it like a Gym auto-resetting vector
@@ -118,6 +118,7 @@ A `{"type":"reset"}` message resets **all** agents at once.
 |---|---|---|
 | win | true | false |
 | collapse | false | false |
+| no blocks left | false | false |
 | step limit | false | true |
 
 A timeout is a truncation, not a result of the last action. The final observation of an
@@ -137,11 +138,14 @@ episode is never sent, whatever ended it.
 | 4 | toggle block type (plate ↔ support) |
 | 5 | place current block |
 
-Every action changes the state, except placing while the blocks are not stable:
+Every action changes the state, except placing while the blocks are not stable or when none are left:
 
 - A cursor that moves past the edge of the terrain goes on at the opposite edge.
 - A block can be placed on every column, in any order of types. It appears directly on top of the
   highest block, cube or ground of the column. Blocks can't be removed.
+- An episode has 120 blocks, plates and supports together (`board.gd::MAX_BLOCKS`). After the last
+  one, action 5 does nothing and `vector[8]` is 0. If the cubes are not linked once all blocks are
+  stable, the episode ends as a loss. The number of blocks left is not in the observation.
 - After a placement, the next block can be placed only when every block has stayed at or below
   0.15 m/s for 0.25 s without a break, which takes at least 15 physics frames. Until then action 5
   does nothing, and `vector[8]` is 0. The other actions work, and the steps count toward the step
@@ -152,7 +156,7 @@ cubes or higher count, by the height where they were placed. Plates below that h
 others, but never link. Two plates are linked when they lie side by side and their heights differ by
 at most one layer (0.1 m). A cube is linked to a plate beside it that is level with its top or one
 layer higher. So a bridge can rise and fall in steps of one layer. Plates that touch only at a corner
-don't link. To win, the structure must then stay still for one second. A block that moves more than 0.1 m from its place is a collapse.
+don't link. To win, the structure must then stay still for one second. A block that moves more than 0.2 m from its place is a collapse.
 
 **Action encoding on the wire.** The `action` field is a list **per agent** of
 action-head dicts: `[{"act": 3}, {"act": 0}, …]` (length N, values are plain
@@ -205,7 +209,7 @@ are below the deck, and layers 61 to 64 are above it. What is higher is not show
 | 5 | largest speed of a block, in m/s | 0 to 1 |
 | 6 | time that the finished bridge has stood still, as a fraction of the 1 s it has to | 0 to 1 |
 | 7 | steps left, as a fraction of the step limit | 0 to 1 |
-| 8 | 1 if a block can be placed now, 0 if the blocks are not stable yet | 0 or 1 |
+| 8 | 1 if a block can be placed now, 0 if the blocks are not stable yet or none are left | 0 or 1 |
 
 **Caveats for training on this:**
 
@@ -217,7 +221,7 @@ are below the deck, and layers 61 to 64 are above it. What is higher is not show
   ground directly under it.
 - **The grid shows where blocks were placed,** not where they are after they moved. Only the vector
   shows motion.
-- **Not in the obs:** `compute_gap`. Win / collapse surface only via the `done` flag and
+- **Not in the obs:** `compute_gap`. Win / loss surface only via the `done` flag and
   `info.is_success` (Section 4).
 
 ---

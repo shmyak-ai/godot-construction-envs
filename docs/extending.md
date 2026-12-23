@@ -149,24 +149,24 @@ Decide first where the rule belongs:
 - **It needs positions or speeds of the physics bodies** (falling, leaning, shaking):
   `_physics_process()` in `building/build_system.gd`.
 
-Example: the game is lost with more than 30 blocks. The number of blocks is known to the board, so
-the rule goes into `Board`, and `BuildSystem` asks for it in `_physics_process()`:
+Example: the game is lost when no blocks are left and the cubes are not linked. The number of
+blocks is known to the board, so the count is in `Board`. Whether the last block has settled needs
+the speeds, so `BuildSystem` ends the game in `_physics_process()`:
 
 ```gdscript
 # building/board.gd
-const MAX_BLOCKS := 30
+const MAX_BLOCKS := 120
 
-func has_too_many_blocks() -> bool:
-	return blocks.size() > MAX_BLOCKS
+func blocks_left() -> int:
+	return MAX_BLOCKS - blocks.size()
 
 # building/build_system.gd, in _physics_process()
-if board.has_too_many_blocks():
-	_set_state(GameState.COLLAPSED)
-	return
+if board.blocks_left() == 0 and not board.is_linked() and _settle_timer >= SETTLE_TIME:
+	_set_state(GameState.OUT_OF_BLOCKS)
 ```
 
 The keyboard and the agent both play through `BuildSystem`, so the rule holds for both.
 
 A rule that ends the game in a new way also needs a value in `GameState`, a text in
-`player/hud.gd`, a method like `is_collapsed()`, and that method in the end conditions of
-`agent/rl_agent_controller.gd` and `player/human_input.gd`.
+`player/hud.gd`, a method like `is_collapsed()`, and a name in the `state` line of
+`tools/live/play.gd`. The agent and the keyboard ask only `is_over()`.

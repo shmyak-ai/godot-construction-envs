@@ -26,7 +26,7 @@ You must know exactly what the agent knows, and find your own way to play:
 **Map.** 25 × 25 columns of 1 m × 1 m, x from 0 to 24 and z from 0 to 24. The river runs along z.
 The cursor starts at the blue cube.
 
-**Blocks.** The number of blocks is not limited. Placed blocks are physics bodies and can't be
+**Blocks.** A game has 120 blocks, plates and supports together. Placed blocks are physics bodies and can't be
 removed.
 
 | Block | Width | Height | Links the cubes |
@@ -45,7 +45,8 @@ height. A cube is linked to a plate beside it in layer 60 or 61. Corners don't l
 **End.**
 
 - Won: the cubes are linked and every block stays still for 1 second.
-- Collapsed: a block moves more than 0.1 m from the place where it was put.
+- Collapsed: a block moves more than 0.2 m from the place where it was put.
+- Out of blocks: all 120 blocks are placed and still, and the cubes are not linked.
 - A live game has no step limit, so the value for the steps left stays at 1.
 
 ## Moves
@@ -92,8 +93,8 @@ The grid shows where blocks were placed. Only the vector shows whether they move
    (`echo "g6,13 2p" >> <file>`). Use `g<x>,<z>` to reach a column, because a forgotten single step
    shifts all moves after it. About a second after each group is played, the output has the new
    observation. Read it before you send the next group.
-   Check its `state` line every time: `building` means that the game goes on, `won` or `collapsed`
-   that it has ended. After a collapse, send no more moves and tell the user at once. If a script
+   Check its `state` line every time: `building` means that the game goes on, `won`,
+   `collapsed` or `out_of_blocks` that it has ended. After a loss, send no more moves and tell the user at once. If a script
    sends several groups, it must make this check after each group and stop when the game has ended.
 4. When the game has ended, tell the user the result and the seed. The result stays on screen, so
    leave it there. Before the next game, append `q` to close this one. After the user closes the

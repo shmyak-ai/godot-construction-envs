@@ -17,12 +17,15 @@ func _run() -> void:
 	await process_frame    # nodes added before the first frame are not ready yet
 	await _test_trainer_sees_result(BuildSystem.GameState.WON, true)
 	await _test_trainer_sees_result(BuildSystem.GameState.COLLAPSED, false)
+	await _test_trainer_sees_result(BuildSystem.GameState.OUT_OF_BLOCKS, false)
+	_test_out_of_blocks()
 	await _test_trainer_sees_timeout()
 	await _test_win_on_last_step_is_no_timeout()
 	await _test_trainer_reset_is_no_episode_end()
 	await _test_human_has_no_step_limit()
 	await _test_human_keeps_result(BuildSystem.GameState.WON)
 	await _test_human_keeps_result(BuildSystem.GameState.COLLAPSED)
+	await _test_human_keeps_result(BuildSystem.GameState.OUT_OF_BLOCKS)
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -43,11 +46,39 @@ func _test_trainer_sees_result(state: int, success: bool) -> void:
 	await physics_frame
 	_check(agent.done, true, "the end is reported")
 	_check(agent.get_info(), {"is_success": success, "timeout": false}, "the result is reported with it")
-	_check(agent.bs.is_won() or agent.bs.is_collapsed(), false, "the world is already reset")
+	_check(agent.bs.is_over(), false, "the world is already reset")
 	agent.set_done_false()
 	await physics_frame
 	_check(agent.get_info()["is_success"], false, "the next episode starts without success")
 	agent.world.free()
+
+## The last block ends the game only when all blocks are still and the cubes aren't linked.
+func _test_out_of_blocks() -> void:
+	for linked in [false, true]:
+		var agent := _make_agent("human")
+		var bs: Node = agent.bs
+		if linked:
+			var blue: Vector3i = bs.board.blue_cell
+			bs.board.set_world(bs.board.heights, blue, blue + Vector3i(2, 0, 0))
+			# Stands in for a plate of the deck, whatever the terrain below it.
+			bs.board.blocks[(blue + Vector3i(1, 0, 0)) * Vector3i(1, 10, 1)] = BuildSystem.BLOCKS[0]
+			_check(bs.board.is_linked(), true, "the cubes are linked")
+		while bs.board.blocks_left() > 1:
+			bs.board.add_block(Vector3i.ZERO, BuildSystem.BLOCKS[0])
+		bs._physics_process(BuildSystem.SETTLE_TIME)
+		_check(bs.can_place(), true, "the last block can be placed")
+		_check(bs.is_over(), false, "the game goes on with one block left")
+		bs.board.add_block(Vector3i.ZERO, BuildSystem.BLOCKS[0])
+		_check(bs.can_place(), false, "no placing without blocks")
+		bs._settle_timer = 0.0
+		bs._physics_process(BuildSystem.SETTLE_TIME / 2.0)
+		_check(bs.is_over(), false, "the last block can settle first")
+		bs._physics_process(BuildSystem.SETTLE_TIME)
+		_check(bs.is_out_of_blocks(), not linked, "lost only without a link")
+		if linked:
+			bs._physics_process(BuildSystem.STABLE_TIME)
+			_check(bs.is_won(), true, "a bridge finished with the last block wins")
+		agent.world.free()
 
 func _test_trainer_sees_timeout() -> void:
 	var agent := _make_agent("model")

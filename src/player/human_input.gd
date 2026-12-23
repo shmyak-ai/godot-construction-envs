@@ -7,7 +7,7 @@ var bs: Node      # BuildSystem, set before this node enters the tree
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
-	if bs.is_won() or bs.is_collapsed():
+	if bs.is_over():
 		if event.keycode == KEY_R:
 			get_tree().reload_current_scene()
 		return

@@ -15,6 +15,10 @@ const CUBE_RISE := 0.1
 
 const LEVELS_PER_METER := 10
 
+## Blocks of all types together that can be placed in one game. Enough for supports with a
+## plate on top on every map, but not for a bridge of plates only.
+const MAX_BLOCKS := 120
+
 var heights: Array = []          # heights[x][z] = terrain column height
 var blue_cell := Vector3i.ZERO   # cell that the top of the blue cube reaches into
 var red_cell := Vector3i.ZERO    # the same for the red cube; its y is the deck level
@@ -38,6 +42,10 @@ func add_block(cell: Vector3i, spec: BlockSpec) -> Vector3i:
 ## Height of a block in levels.
 static func levels_of(spec: BlockSpec) -> int:
 	return roundi(spec.size.y * LEVELS_PER_METER)
+
+## How many more blocks can be placed in this game.
+func blocks_left() -> int:
+	return MAX_BLOCKS - blocks.size()
 
 func clear_blocks() -> void:
 	blocks.clear()

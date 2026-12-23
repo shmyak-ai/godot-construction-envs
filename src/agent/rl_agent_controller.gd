@@ -73,12 +73,12 @@ func _physics_process(delta):
 		# A human player (HUMAN mode, or no trainer connected) has no step limit,
 		# and the result stays on screen until they restart with R.
 		needs_reset = false
-	elif bs.is_won() or bs.is_collapsed() or n_steps > reset_after:
-		# Episode boundary: end (and self-reset) on win, collapse or step limit.
+	elif bs.is_over() or n_steps > reset_after:
+		# Episode boundary: end (and self-reset) on win, loss or step limit.
 		# needs_reset alone is no boundary: Sync also sets it when the trainer
 		# requests a reset.
 		_last_episode_won = bs.is_won()
-		_last_episode_timed_out = not (bs.is_won() or bs.is_collapsed())
+		_last_episode_timed_out = not bs.is_over()
 		done = true
 		needs_reset = true
 

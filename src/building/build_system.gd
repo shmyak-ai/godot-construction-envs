@@ -2,8 +2,8 @@ extends Node3D
 ## Bridge build system: a 1 m grid cursor, a ghost preview, and placement of
 ## two physics block types (plate / support). Watches for the win (plates link
 ## the blue and red cubes and the structure stays standing) and the loss (any
-## placed block falls or topples = collapse). A new block can be placed only while the
-## others are stable.
+## placed block falls or topples = collapse, or no blocks are left before the cubes are
+## linked). A new block can be placed only while the others are stable.
 
 ## The cursor, the selected type, the placed blocks or the state has changed.
 signal changed
@@ -20,10 +20,10 @@ const BLOCKS: Array[BlockSpec] = [
 # --- Set by environment.gd before this node enters the tree ---
 var board := Board.new()         # grid state and rules (terrain, cubes, blocks)
 
-enum GameState { BUILDING, WON, COLLAPSED }
+enum GameState { BUILDING, WON, COLLAPSED, OUT_OF_BLOCKS }
 
 const FAIL_Y := -3.0          # below this = block fell off the world
-const COLLAPSE_DIST := 0.1    # moved this far from where placed = collapse
+const COLLAPSE_DIST := 0.2    # moved this far from where placed = collapse
 const V_STILL := 0.15         # speed under this counts as "at rest"
 const STABLE_TIME := 1.0      # must stay connected + still this long to win
 ## All blocks must be still this long before the next one can be placed. A new block starts
@@ -82,9 +82,9 @@ func place() -> void:
 	_settle_timer = 0.0
 	changed.emit()
 
-## True when no block is placed yet or all blocks have been still for SETTLE_TIME.
+## True when a block is left and all placed blocks have been still for SETTLE_TIME.
 func can_place() -> bool:
-	return _blocks.is_empty() or _settle_timer >= SETTLE_TIME
+	return board.blocks_left() > 0 and (_blocks.is_empty() or _settle_timer >= SETTLE_TIME)
 
 ## Center of a block that stands at a spot of the board.
 func _world_pos(spot: Vector3i, spec: BlockSpec) -> Vector3:
@@ -115,6 +115,8 @@ func _physics_process(delta: float) -> void:
 			_set_state(GameState.WON)
 	else:
 		_stable_timer = 0.0
+		if board.blocks_left() == 0 and not board.is_linked() and _settle_timer >= SETTLE_TIME:
+			_set_state(GameState.OUT_OF_BLOCKS)
 
 func _all_still() -> bool:
 	for b in _blocks:
@@ -184,6 +186,13 @@ func is_won() -> bool:
 
 func is_collapsed() -> bool:
 	return _state == GameState.COLLAPSED
+
+func is_out_of_blocks() -> bool:
+	return _state == GameState.OUT_OF_BLOCKS
+
+## True when the game is won or lost.
+func is_over() -> bool:
+	return _state != GameState.BUILDING
 
 ## Clear all placed blocks and game state for a fresh episode. Terrain and cube
 ## cells are refreshed separately by environment.generate_world() before this.

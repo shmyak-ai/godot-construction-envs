@@ -1,6 +1,6 @@
 extends CanvasLayer
-## On-screen text for one environment: the selected block, the cursor, the state
-## of the game, the seed of the map and the controls. Only reads the game.
+## On-screen text for one environment: the selected block, the cursor, the blocks
+## left, the state of the game, the seed of the map and the controls. Only reads the game.
 
 const BlockSpec := preload("res://src/building/block_spec.gd")
 
@@ -10,6 +10,7 @@ var world: Node   # BridgeEnvironment
 
 var _type: Label
 var _cursor: Label
+var _blocks_left: Label
 var _status: Label
 var _seed: Label
 
@@ -19,6 +20,7 @@ func _ready() -> void:
 	add_child(box)
 	_type = _new_label(box)
 	_cursor = _new_label(box)
+	_blocks_left = _new_label(box)
 	_status = _new_label(box)
 	_seed = _new_label(box)
 	var controls := _new_label(box)
@@ -44,9 +46,12 @@ func _refresh() -> void:
 	var c: Vector3i = bs.cursor_cell()
 	_cursor.text = "Cursor: (%d, %d)  ->  lands at %.1f m" % [
 		c.x, c.z, float(bs.board.landing_spot(c).y) / bs.board.LEVELS_PER_METER]
+	_blocks_left.text = "Blocks left: %d" % bs.board.blocks_left()
 	if bs.is_won():
 		_status.text = "CONNECTED - YOU WIN!   (R to restart)"
 	elif bs.is_collapsed():
 		_status.text = "COLLAPSED!   (R to restart)"
+	elif bs.is_out_of_blocks():
+		_status.text = "OUT OF BLOCKS!   (R to restart)"
 	else:
 		_status.text = "Status: building..."

@@ -129,7 +129,7 @@ func _advance(frames: int) -> void:
 		await physics_frame
 
 func _is_over() -> bool:
-	return _agent.bs.is_won() or _agent.bs.is_collapsed()
+	return _agent.bs.is_over()
 
 # --- Text output -----------------------------------------------------------
 
@@ -137,7 +137,8 @@ func _is_over() -> bool:
 ## down, with x to the right and z down. The first line says how the episode ended, as
 ## `done` and `info` tell the trainer.
 func _print_observation(played: int) -> void:
-	var state := "won" if _agent.bs.is_won() else "collapsed" if _agent.bs.is_collapsed() else "building"
+	var state := "won" if _agent.bs.is_won() else "collapsed" if _agent.bs.is_collapsed() \
+		else "out_of_blocks" if _agent.bs.is_out_of_blocks() else "building"
 	print("state=%s moves=%d" % [state, played])
 	var obs: Dictionary = _agent.get_obs()
 	print("cursor: %s" % _cursor(obs["vector"]))

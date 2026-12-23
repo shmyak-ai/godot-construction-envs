@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_gap()
 	_test_route()
 	_test_clear_blocks()
+	_test_blocks_left()
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -177,6 +178,14 @@ func _test_clear_blocks() -> void:
 	b.clear_blocks()
 	_check(b.compute_gap(), 4, "gap after clearing")
 	_check(b.landing_spot(Vector3i(2, 0, 1)), Vector3i(2, 20, 1), "the column is free after clearing")
+
+func _test_blocks_left() -> void:
+	var b := _make_board()
+	var all := b.blocks_left()
+	_stack(b, 2, 1, "sp")
+	_check(b.blocks_left(), all - 2, "every type counts")
+	b.clear_blocks()
+	_check(b.blocks_left(), all, "all blocks are back after clearing")
 
 func _check(actual: Variant, expected: Variant, what: String) -> void:
 	_checks += 1
