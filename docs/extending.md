@@ -74,24 +74,26 @@ script that extends `BlockSpec`, with a method that `BuildSystem.place()` calls.
 
 ## An observation channel
 
-Example: channel 6 shows, for every column, the height at which a block would land.
+Example: channel 8 shows, for every column, the height at which a block would land.
 
-1. In `agent/observation_encoder.gd`, raise `CHANNELS` to 7, and fill the channel in `encode()`:
+1. In `agent/observation_encoder.gd`, raise `CHANNELS` to 9, add its name to `CHANNEL_NAMES`, and
+   fill the channel in `encode()`:
 
    ```gdscript
-   # ch6: height at which a block dropped on each column would land
+   # ch8: height at which a block dropped on each column would land
    for x in board.heights.size():
    	for z in board.heights.size():
-   		_set_px(buf, 6, x, z, _enc(float(board.resolve(Vector3i(x, 0, z)).y)))
+   		_set_px(buf, 8, x, z, _enc(float(board.resolve(Vector3i(x, 0, z)).y)))
    ```
 
 2. In `tests/test_observation_encoder.gd`, update the image size and check a pixel of the new
    channel.
-3. Add the channel to the table in `docs/trainer_env_wrapper.md`, and update `[6, 25, 25]`
+3. Add the channel to the table in `docs/trainer_env_wrapper.md`, and update `[8, 25, 25]`
    there.
 
 Add channels at the end, because the block files and the training package refer to channels by
-number. The encoder must only read the board, never change it.
+number. The encoder must only read the board, never change it. What it needs from the physics
+bodies, it gets from `BuildSystem.block_motions()`.
 
 ## An action
 
@@ -151,18 +153,15 @@ Decide first where the rule belongs:
   `_physics_process()` in `building/build_system.gd`.
 
 Example: at most 30 blocks per game. The number of blocks is known to the board, so the rule goes
-there, and `BuildSystem` asks for it:
+into `Board.can_place()`, which `BuildSystem.place()` asks before it adds a block:
 
 ```gdscript
 # building/board.gd
 const MAX_BLOCKS := 30
 
-func can_add_block() -> bool:
-	return blocks.size() < MAX_BLOCKS
-
-# building/build_system.gd, first lines of place()
-if not board.can_add_block():
-	return
+# in can_place()
+if blocks.size() >= MAX_BLOCKS:
+	return false
 ```
 
 The keyboard and the agent both go through `place()`, so the rule holds for both.

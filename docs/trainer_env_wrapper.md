@@ -136,23 +136,33 @@ episode is never sent, whatever ended it.
 | 4 | toggle block type (plate ↔ support) |
 | 5 | place current block |
 
+An action that the rules don't allow does nothing, and the step still counts:
+
+- The cursor doesn't leave the terrain.
+- A plate can only be placed where it lands on the level of the cubes, and a support only
+  where it lands below that level. So nothing is ever built on top of a plate, and columns
+  higher than the cubes' level can't be used.
+
+The bridge is complete when plates link the cubes side by side. Plates that touch only at a
+corner don't link. To win, the structure must then stay still for one second.
+
 **Action encoding on the wire.** The `action` field is a list **per agent** of
 action-head dicts: `[{"act": 3}, {"act": 0}, …]` (length N, values are plain
 ints). If you use `GodotEnv.step(action)`, it expects `action` as
 `action[head][agent]` (one inner list per head) and transposes it for you — Bridge
 has a single head, so pass `[[a_0, a_1, …, a_{N-1}]]`.
 
-**Observation space** (per agent): `{"map_2d": {"size": [6, 25, 25], "space": "box"}}`.
+**Observation space** (per agent): `{"map_2d": {"size": [8, 25, 25], "space": "box"}}`.
 Because the key contains `"2d"`, the value on the wire is a **hex-encoded
 uint8 buffer**, not a JSON array. Decode it (see `_decode_2d_obs_from_string`):
 
 ```python
 import numpy as np
-arr = np.frombuffer(bytes.fromhex(hex_string), dtype=np.uint8).reshape(6, 25, 25)
+arr = np.frombuffer(bytes.fromhex(hex_string), dtype=np.uint8).reshape(8, 25, 25)
 # Channel-major (C order): arr[channel, z, x]
 ```
 
-**Layout.** Shape `[6, 25, 25]` is `[channel, z, x]` (channel-major, then row `z`,
+**Layout.** Shape `[8, 25, 25]` is `[channel, z, x]` (channel-major, then row `z`,
 then `x`; see `observation_encoder.gd::_px_index`). One pixel per terrain grid cell,
 25×25, no padding. Built from **local** grid cells, so the image is identical
 regardless of an environment's world X/Z offset — all N agents share one frame.
@@ -161,6 +171,7 @@ regardless of an environment's world X/Z offset — all N agents share one frame
 `HEIGHT_UNIT` = 0.1 m steps: `value = round(height_m / 0.1)`, clamped `0..255`
 (`_enc`), so the tallest representable surface is 25.5 m and `0` means empty / no
 feature. Channel 5 is categorical, not a height.
+Channels 6 and 7 describe motion, in steps of `MOTION_UNIT` = 0.01.
 
 | ch | feature | value at a cell | density |
 |----|---------|-----------------|---------|
@@ -170,22 +181,24 @@ feature. Channel 5 is categorical, not a height.
 | 3 | plates | `(highest_plate.y + 0.1) × 10` — per-column max | sparse |
 | 4 | cursor | `max(1, resolve(cursor).y × 10)` — height the next block would land at | 1 pixel |
 | 5 | block type | `0` (plate) or `255` (support), filling all 625 pixels; more types would be spread evenly over 0–255 | constant plane |
+| 6 | shift | distance in cm of a block from the place where it was put, clamped at 255 — per-column max | sparse |
+| 7 | speed | speed of a block in cm/s, clamped at 255, 0 = at rest — per-column max | sparse |
 
 **Caveats for training on this:**
 
 - **Channels are heterogeneous and unnormalized.** Channels 0–4 are heights in
-  0.1 m units; channel 5 is a 0/255 flag. A CNN front-end sees very different
-  scales/semantics per channel — consider per-channel normalization.
-- **Stacking is lossy.** Channels 2/3 keep only the *highest* support / plate top
-  per column, in separate channels, so support-under-plate ordering within a
-  column is not represented — only the topmost of each type.
-- **Plate top ≠ next landing height.** Channel 3 reports a plate top at
-  `cell.y + 0.1` (the physical 0.1 m slab), but for placement a plate occupies the
-  whole cell (next block lands at `cell.y + 1`). Use **channel 4** for "where my
-  next block goes," not channel 3.
-- **No dynamics in the obs.** It is a pure top-down snapshot: no block velocity,
-  no stability countdown (`STABLE_TIME`), no `compute_gap`. Win / collapse surface
-  only via the `done` flag and `info.is_success` (Section 4), not the image.
+  0.1 m units, channel 5 is a 0/255 flag, and channels 6–7 are mostly below 20.
+  A CNN front-end sees very different scales/semantics per channel — consider per-channel normalization.
+- **The image shows every block.** A column holds supports from the ground up and at most one
+  plate, on top, so the highest support and the plate say what is below them.
+- **The deck level is in channel 1.** A plate can be placed where channel 4 is 10 less than the
+  two pixels of channel 1; where channel 4 is lower, only a support can.
+- **Motion warns of a collapse.** The blocks of a column are shown at the column where they were
+  placed. A high stack that keeps moving may fall a few seconds later, but some stacks sway
+  for a long time without falling, so don't rely on the speed becoming 0.
+- **Not in the obs:** the time that the finished bridge has been still, the steps left before the
+  step limit, and `compute_gap`. Win / collapse surface only via the `done` flag and
+  `info.is_success` (Section 4), not the image.
 
 ---
 
@@ -203,7 +216,7 @@ env = GodotEnv(
     convert_action_space=False,
 )
 assert env.num_envs == 8            # == n_agents reported by Bridge
-obs, info = env.reset()             # obs: list of {"map_2d": np.uint8[6,25,25]}
+obs, info = env.reset()             # obs: list of {"map_2d": np.uint8[8,25,25]}
 action = [[a for _ in range(env.num_envs)]]   # one head, N agents
 obs, reward, term, trunc, info = env.step(action)
 env.close()
@@ -272,7 +285,7 @@ class BridgeVecEnv:
 - [ ] Trainer listens on `BASE_PORT + i`; launch one binary per collector with a
       matching `--port`.
 - [ ] Handshake → `env_info`; read `n_agents` as the per-process env count.
-- [ ] Decode `map_2d` from hex to `uint8[6,25,25]`; send actions as per-agent
+- [ ] Decode `map_2d` from hex to `uint8[8,25,25]`; send actions as per-agent
       `{"act": int}` (or `[[…]]` heads-major via `GodotEnv.step`).
 - [ ] Treat each sub-env as auto-resetting on its `done`; full `reset` resets all.
 - [ ] Aggregate K processes into one flat `K×N` vector.

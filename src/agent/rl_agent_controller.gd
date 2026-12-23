@@ -3,11 +3,12 @@ extends AIController3D
 ## It drives the same BuildSystem a human does: move the grid cursor, switch
 ## block type, and place plates/supports to link the blue and red cubes.
 ##
-## Observation: a 6 x 25 x 25 uint8 "image" (terrain, cubes, supports, slabs,
-## cursor, and a constant block-type plane: 0 = PLATE, 255 = SUPPORT).
+## Observation: an 8 x 25 x 25 uint8 "image" (terrain, cubes, supports, plates,
+## cursor, a constant block-type plane: 0 = PLATE, 255 = SUPPORT, and how far and
+## how fast the blocks of each column have moved).
 ## Action: one discrete head of size 6 (move +/-x, +/-z, toggle, place).
 ## Reward: +1 whenever the blue<->red connecting distance reaches a new minimum
-## at a connectable level, else 0 (see Board.compute_gap).
+## else 0 (see Board.compute_gap).
 
 const ObservationEncoder := preload("res://src/agent/observation_encoder.gd")
 
@@ -32,7 +33,8 @@ func set_action(action) -> void:
 
 func get_obs() -> Dictionary:
 	var image := ObservationEncoder.encode(
-		bs.board, bs.cursor_cell(), bs.current_block_type(), bs.BLOCKS.size())
+		bs.board, bs.cursor_cell(), bs.current_block_type(), bs.BLOCKS.size(),
+		bs.block_motions())
 	return {"map_2d": image.hex_encode()}
 
 func get_obs_space() -> Dictionary:
@@ -78,4 +80,4 @@ func reset():
 	super()  # n_steps = 0, needs_reset = false
 	world.generate_world()  # fresh terrain + cube positions
 	bs.rl_reset()           # clear placed blocks / state, cursor -> blue
-	_best_gap = bs.board.compute_gap()  # baseline = Chebyshev(blue, red)
+	_best_gap = bs.board.compute_gap()  # baseline = distance between the cubes

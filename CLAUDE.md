@@ -6,8 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Godot 4.8 project ("Bridge") where an agent must connect two cubes (blue and red)
 sitting on a procedurally generated voxel terrain by placing physics blocks (plates and
-supports) to build a standing bridge between them. The game is driven either by a human
-(keyboard) or by a reinforcement-learning agent via the `godot_rl_agents` addon.
+supports) to build a standing bridge between them. The deck is flat: plates lie only on the level
+of the cubes, side by side, on supports where the ground is lower. The game is driven either by
+a human (keyboard) or by a reinforcement-learning agent via the `godot_rl_agents` addon.
 
 - Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
 - Main scene: `voxel_terrain.tscn` (`uid://5xfrnni0gg0l`), a one-node scene with
@@ -75,14 +76,16 @@ tools/live/                lets Claude play a game while the user watches, not e
   single `Sync` node **last** so it discovers every agent. Reads `--n_envs` / `NUM_ENVS`.
 
 - **`src/world/environment.gd`** (`class_name BridgeEnvironment`, `Node3D`) — one self-contained
-  environment. Generates the GRID×GRID noise terrain (a `MultiMeshInstance3D` plus a
-  matching `StaticBody3D` of per-column box colliders), stacks the two anchor cubes to a
-  common height, and creates this env's `BuildSystem` + `RLAgent`. `generate_world()` is
-  the per-episode reset; all children inherit this node's offset transform.
+  environment. Generates the GRID×GRID noise terrain (a `MultiMeshInstance3D` plus a matching
+  `StaticBody3D` of per-column box colliders), picks cube cells with a valley between them that
+  a bridge can cross (`MIN_STACK`, `MAX_STACK`), stacks the two anchor cubes to a common height,
+  and creates this env's `BuildSystem` + `RLAgent`. `generate_world()` is the per-episode reset;
+  all children inherit this node's offset transform.
 
-- **`src/building/board.gd`** (`RefCounted`, no nodes) — the grid state and every rule that needs
-  no physics: filled cells, where a block lands (`resolve`), whether plates link the cubes
-  (`is_linked`), and the reward distance (`compute_gap`). Each `BuildSystem` owns one as `board`.
+- **`src/building/board.gd`** (`RefCounted`, no nodes) — the grid state and every rule that
+  needs no physics: filled cells, where a block lands (`resolve`) and may be placed
+  (`can_place`), whether plates link the cubes (`is_linked`), and the reward distance
+  (`compute_gap`). Each `BuildSystem` owns one as `board`.
 
 - **`src/building/block_spec.gd`** (`Resource`) — describes one block type: name, size, color,
   whether it `connects` the cubes, and its observation channel. The types are the
@@ -96,17 +99,18 @@ tools/live/                lets Claude play a game while the user watches, not e
   signal reports any change of cursor, selected type, blocks or state.
 
 - **`src/agent/observation_encoder.gd`** (static functions, no state) — turns the board, the
-  cursor and the selected block type into the observation: a `CHANNELS × SIZE × SIZE` uint8
-  top-down, channel-major image (heights in `HEIGHT_UNIT` = 0.1 m steps). It only reads the board.
+  cursor, the selected block type and the motion of the blocks into the observation: a `CHANNELS
+  × SIZE × SIZE` uint8 top-down, channel-major image (heights in `HEIGHT_UNIT` = 0.1 m steps).
+  It only reads the board. Claude's live game prints the same image.
 
 - **`src/agent/rl_agent_controller.gd`** (`AIController3D`) — the RL agent. Action space is one
-  discrete head of size 6 (move ±x/±z, toggle block, place); observation is the
-  encoder's image under obs key `map_2d`; reward is +1 each time the blue↔red
-  connecting distance (`Board.compute_gap`, Chebyshev) reaches a new minimum at a connectable
-  level. On win, collapse or the step limit (`reset_after`) it sets `done`/`needs_reset` and
-  `reset()` rebuilds the world in the same step, so `get_info()` reports the stored result
-  (`is_success`, `timeout`), not the current state. With a human player nothing resets by
-  itself: the result stays on screen until R reloads the scene.
+  discrete head of size 6 (move ±x/±z, toggle block, place); observation is the encoder's image
+  under obs key `map_2d`; reward is +1 each time the blue↔red connecting distance
+  (`Board.compute_gap`, steps along the grid) reaches a new minimum. On win, collapse or the
+  step limit (`reset_after`) it sets `done`/`needs_reset` and `reset()` rebuilds the world in
+  the same step, so `get_info()` reports the stored result (`is_success`, `timeout`), not the
+  current state. With a human player nothing resets by itself: the result stays on screen until
+  R reloads the scene.
 
 - **`src/player/human_input.gd`** (`Node`) — turns keys into calls of the `BuildSystem` methods.
   R reloads the scene once a game has ended.
@@ -160,6 +164,7 @@ design changes. The rules behind it:
 ```bash
 godot --headless --path . --script res://tests/test_board.gd                       # grid rules
 godot --headless --path . --script res://tests/test_observation_encoder.gd         # observation image
+godot --headless --path . --script res://tests/test_world.gd                       # terrain and cube positions
 godot --headless --path . --script res://tests/test_player.gd                      # keyboard and HUD
 godot --headless --path . --script res://tests/test_episode_end.gd                 # reporting of episode ends
 godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd    # whole game
@@ -175,38 +180,36 @@ It means: you play one game yourself, live, while the user watches it in a windo
 keyboard mode, a replay or a trainer. The user mostly works remotely over SSH, so this machine has
 no screen they can see. The game appears on a virtual display that they open from their own computer.
 
-`tools/live/play.gd` runs the real game from a seed (which fixes the terrain and the cubes) and
-plays the moves you send. The syntax of the moves is at the top of the script.
+`tools/live/play.gd` runs the real game and plays the moves you send. You play through the RL agent:
+the script prints the agent's observation as text and turns your moves into the agent's actions. You
+must know exactly what the agent knows, so don't print anything else about the game, don't read the
+map in another way, and don't try moves before the live game. The syntax of the moves is at the top
+of the script. `docs/trainer_env_wrapper.md` (Section 5) explains the channels.
 
 1. Check that the display is open: port 5979 answers. If not, ask the user to run
    `play_remote.sh <ssh-host> --watch` on their own computer, and wait. At this machine without
    SSH, `scripts/play.sh --watch` opens the same display for a VNC viewer.
-2. Choose a new seed with an interesting map: cubes far apart, with a valley or a hill between them.
-   Without moves this prints the map (terrain heights and cube cells):
+2. Start the live game as a background task, with an empty moves file in a temporary folder. Every
+   game has a new random map:
 
    ```bash
-   godot --headless --fixed-fps 60 --path . --script res://tools/live/play.gd -- --seed=<seed>
+   DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --moves_file=<file>
    ```
 
-   Add `--moves="t 3r p"` to try moves before the live game.
-3. Start the live game as a background task, with an empty moves file in a temporary folder:
-
-   ```bash
-   DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --seed=<seed> --moves_file=<file>
-   ```
-
-4. Append moves to the file in small groups (`echo "3l p" >> <file>`). About a second after each
-   group the output has a `state=` line with the cursor and the remaining gap. Check it before the
-   next group: a gap that stops shrinking while you lay plates means a hole in the deck.
-5. The result stays on screen, so leave it there and tell the user how the game went. Before the
+3. Plan the route from the first observation. Then append moves to the file in small groups
+   (`echo "3l p" >> <file>`). About a second after each group the output has the new observation.
+   Check it before the next group.
+4. The result stays on screen, so leave it there and tell the user how the game went. Before the
    next game, append `q` to close this one. After the user closes the viewer, check that your game
    process has ended, and stop it if not.
 
 The user can fly the camera during the game, but the building keys are off.
 
-Tips: a support is 1 m high, so stack them until they reach the row of the cubes. Every plate over
-lower ground needs its own support, because plates are not joined to each other. Place the supports
-of a valley on the way across and the plates on the way back, to switch type less often.
+Tips: a support is 1 m high, so a column needs one for each meter between the ground and the level of
+the cubes. Go around hills above that level and valleys deeper than 4 m: higher stacks often fall.
+At the speed of the live game, stacks of 3 or 4 fall sometimes too, so prefer a route with stacks of 2.
+Finish the supports of one column without a pause, in one group. To switch type less often, place
+the supports of a valley on the way across and the plates on the way back.
 
 ## Verifying GDScript changes
 

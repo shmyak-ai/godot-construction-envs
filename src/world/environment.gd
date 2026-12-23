@@ -9,8 +9,17 @@ class_name BridgeEnvironment
 
 const GRID := 25          # surface is GRID x GRID meters (one column per meter)
 const BASE := 1           # shortest column height, in voxels
-const AMPLITUDE := 6      # tallest column is BASE + AMPLITUDE voxels
+const AMPLITUDE := 12     # tallest column is BASE + AMPLITUDE voxels
 const NOISE_FREQ := 0.09 # lower = broad rolling hills, higher = choppier
+
+# The best route between the cubes needs a stack of at least MIN_STACK supports,
+# so there is always a valley to cross, and at most MAX_STACK, because higher
+# stacks often fall.
+const MIN_STACK := 2
+const MAX_STACK := 4
+const CUBE_TRIES := 20    # cube positions tried before the terrain is replaced
+
+const Board := preload("res://src/building/board.gd")
 
 # Which environment this is in the layout. Only env 0 draws the HUD, so N
 # environments don't stack N overlapping HUDs on screen.
@@ -70,8 +79,12 @@ func setup() -> void:
 ## episode reset, so each episode trains on fresh hills and cube positions.
 func generate_world() -> void:
 	_clear_world()
+	_make_heights()
+	while not _choose_cube_cells():
+		_make_heights()
 	_build_terrain()
-	_place_cubes()
+	_stack_cubes("BlueCube", blue_cell, Color(0.15, 0.35, 0.90))
+	_stack_cubes("RedCube", red_cell, Color(0.90, 0.20, 0.15))
 	if _build_system:
 		_build_system.board.set_world(_heights, blue_cell, red_cell)
 
@@ -84,12 +97,23 @@ func _clear_world() -> void:
 			c.queue_free()
 	_cubes = []
 
-func _build_terrain() -> void:
+func _make_heights() -> void:
 	var noise := FastNoiseLite.new()
 	noise.noise_type = FastNoiseLite.TYPE_PERLIN
 	noise.frequency = NOISE_FREQ
 	noise.seed = randi()  # fresh hills/hollows each run
 
+	# Start every column list fresh so re-running gives new terrain.
+	_heights = []
+	for x in GRID:
+		var row := []
+		row.resize(GRID)
+		for z in GRID:
+			var n := noise.get_noise_2d(float(x), float(z))             # -1..1
+			row[z] = BASE + int(round((n * 0.5 + 0.5) * AMPLITUDE))    # voxel height
+		_heights.append(row)
+
+func _build_terrain() -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
 
@@ -99,19 +123,10 @@ func _build_terrain() -> void:
 	mm.mesh = box
 	mm.instance_count = GRID * GRID
 
-	# Start every column list fresh so re-running gives new terrain.
-	_heights = []
-	for x in GRID:
-		var row := []
-		row.resize(GRID)
-		_heights.append(row)
-
 	var i := 0
 	for x in GRID:
 		for z in GRID:
-			var n := noise.get_noise_2d(float(x), float(z))        # -1..1
-			var h := BASE + int(round((n * 0.5 + 0.5) * AMPLITUDE)) # voxel height
-			_heights[x][z] = h
+			var h: int = _heights[x][z]
 			# A box of unit size scaled in Y, sitting on the ground (y = 0).
 			var b := Basis().scaled(Vector3(1.0, float(h), 1.0))
 			var origin := Vector3(x + 0.5, h * 0.5, z + 0.5)
@@ -146,29 +161,33 @@ func _build_terrain() -> void:
 	add_child(body)
 	_terrain_body = body
 
-func _place_cubes() -> void:
-	# Two different random grid cells, so the cubes never overlap.
-	var a := Vector2i(randi() % GRID, randi() % GRID)
-	var b := a
-	while b == a:
-		b = Vector2i(randi() % GRID, randi() % GRID)
+## Pick the cells of the two cubes. Returns false if no tried pair has a valley
+## of the wanted depth between them.
+func _choose_cube_cells() -> bool:
+	var board := Board.new()
+	for i in CUBE_TRIES:
+		var a := Vector2i(randi() % GRID, randi() % GRID)
+		var b := Vector2i(randi() % GRID, randi() % GRID)
+		if a == b:
+			continue
+		# Both cubes stand at the same height so a flat plate bridge can connect
+		# them: the shorter column gets extra cubes stacked on top to reach the
+		# taller one. The topmost cube of each stack is the connection anchor.
+		var top: int = maxi(_heights[a.x][a.y], _heights[b.x][b.y])
+		blue_cell = Vector3i(a.x, top, a.y)
+		red_cell = Vector3i(b.x, top, b.y)
+		board.set_world(_heights, blue_cell, red_cell)
+		if board.has_route(MAX_STACK) and not board.has_route(MIN_STACK - 1):
+			return true
+	return false
 
-	# Anchor both cubes at the same height so a flat plate bridge can connect
-	# them: the shorter column gets extra cubes stacked on top to reach the
-	# taller one. The topmost cube of each stack is the connection anchor.
-	var top: int = maxi(_heights[a.x][a.y], _heights[b.x][b.y])
-	_stack_cubes("BlueCube", a, Color(0.15, 0.35, 0.90), top)
-	_stack_cubes("RedCube", b, Color(0.90, 0.20, 0.15), top)
-	blue_cell = Vector3i(a.x, top, a.y)
-	red_cell = Vector3i(b.x, top, b.y)
-
-## Stack cubes on a column from its terrain top up to row `top_row`, so the
-## topmost cube occupies (x, top_row, z). Places one cube when already level.
-func _stack_cubes(base_name: String, cell: Vector2i, color: Color, top_row: int) -> void:
-	var ground: int = _heights[cell.x][cell.y]
-	for y in range(ground, top_row + 1):
-		var node_name := base_name if y == top_row else "%s_fill_%d" % [base_name, y]
-		_add_cube(node_name, cell, color, y)
+## Stack cubes on a column from its terrain top up to `cell`. Places one cube
+## when already level.
+func _stack_cubes(base_name: String, cell: Vector3i, color: Color) -> void:
+	var ground: int = _heights[cell.x][cell.z]
+	for y in range(ground, cell.y + 1):
+		var node_name := base_name if y == cell.y else "%s_fill_%d" % [base_name, y]
+		_add_cube(node_name, Vector2i(cell.x, cell.z), color, y)
 
 func _add_cube(node_name: String, cell: Vector2i, color: Color, y_row: int) -> void:
 	var cube := RigidBody3D.new()

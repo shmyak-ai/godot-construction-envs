@@ -18,7 +18,8 @@ func _run() -> void:
 	var env := _make_env(0)
 	var bs: Node = env.get_node("BuildSystem")
 	var hud: Node = env.get_node("HUD")
-	var start: Vector3i = env.blue_cell
+	_flatten_terrain(bs)
+	var start: Vector3i = bs.board.blue_cell
 	_check(bs.cursor_cell(), start, "the cursor starts at the blue cube")
 	_check(hud._status.text, "Status: building...", "status at the start")
 
@@ -31,8 +32,8 @@ func _run() -> void:
 		_check(bs.cursor_cell() - before, step[1], "arrow key moves the cursor")
 	_press(KEY_RIGHT)
 	var c: Vector3i = bs.cursor_cell()
-	_check(hud._cursor.text, "Cursor: (%d, %d, %d)  ->  lands at y=%d" % [c.x, c.y, c.z, bs.board.resolve(c).y],
-		"the HUD follows the cursor")
+	_check(hud._cursor.text.begins_with("Cursor: (%d, %d, %d)  ->  lands at y=%d" % [c.x, c.y, c.z, bs.board.resolve(c).y]),
+		true, "the HUD follows the cursor")
 
 	_check(hud._type.text, "Block: PLATE (1 x 0.1 x 1)", "first block type")
 	_press(KEY_TAB)
@@ -40,8 +41,10 @@ func _run() -> void:
 
 	_press(KEY_ENTER)
 	_press(KEY_KP_ENTER)
+	_press(KEY_ENTER)
+	_check(hud._cursor.text.ends_with("(this block is not allowed here)"), true, "the HUD tells when placing is not allowed")
 	_check(bs.board.blocks.size(), 2, "both Enter keys place a block")
-	_check(hud._cursor.text.ends_with("lands at y=%d" % bs.board.resolve(c).y), true,
+	_check(hud._cursor.text.contains("lands at y=%d" % bs.board.resolve(c).y), true,
 		"the HUD shows the new landing height")
 
 	bs._set_state(BuildSystem.GameState.WON)
@@ -53,9 +56,22 @@ func _run() -> void:
 	bs._set_state(BuildSystem.GameState.COLLAPSED)
 	_check(hud._status.text, "COLLAPSED!   (R to restart)", "status after a collapse")
 
+	bs._set_state(BuildSystem.GameState.BUILDING)
+	for i in 30:
+		bs.move_cursor(Vector3i(-1, 0, 0))
+	_check(bs.cursor_cell().x, 0, "the cursor stops at the edge of the terrain")
+
 	_check(_make_env(1).has_node("HUD"), false, "only the first environment has a HUD")
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
+
+## Put the cubes on a flat valley floor, two levels above it and away from the
+## edge, so that the checks don't depend on the random map.
+func _flatten_terrain(bs: Node) -> void:
+	for column in bs.board.heights:
+		column.fill(2)
+	bs.board.set_world(bs.board.heights, Vector3i(12, 4, 12), Vector3i(20, 4, 12))
+	bs.rl_reset()
 
 func _make_env(index: int) -> Node:
 	var env := EnvScript.new()

@@ -49,9 +49,9 @@ func _run() -> void:
 	var total_reward := 0.0
 
 	for episode in EPISODES:
-		var plan := _path_actions(env.blue_cell, env.red_cell)
+		var plan := _bridge_actions(env.blue_cell, env.red_cell, env._heights)
 		for step in MAX_STEPS:
-			# Even episodes lay plates towards the red cube, odd ones act randomly.
+			# Even episodes build a straight bridge to the red cube, odd ones act randomly.
 			var action := rng.randi_range(0, 5)
 			if episode % 2 == 0:
 				action = plan[step] if step < plan.size() else 0
@@ -71,15 +71,23 @@ func _run() -> void:
 	recorder.free()
 	quit()
 
-## Actions that walk the cursor from one cube to the other, laying a plate on
-## every column between them.
-func _path_actions(from: Vector3i, to: Vector3i) -> Array[int]:
+## Actions that walk the cursor from one cube to the other, first along x, and
+## build supports and a plate on every column between them.
+func _bridge_actions(from: Vector3i, to: Vector3i, heights: Array) -> Array[int]:
 	var actions: Array[int] = []
-	var d := to - from
-	for i in absi(d.x):
-		actions.append(1 if d.x > 0 else 0)
-		actions.append(5)
-	for i in absi(d.z):
-		actions.append(3 if d.z > 0 else 2)
+	var at := from
+	while at != to:
+		if at.x != to.x:
+			actions.append(1 if to.x > at.x else 0)
+			at.x += signi(to.x - at.x)
+		else:
+			actions.append(3 if to.z > at.z else 2)
+			at.z += signi(to.z - at.z)
+		if at == to:
+			break
+		actions.append(4)
+		for i in at.y - heights[at.x][at.z]:
+			actions.append(5)
+		actions.append(4)
 		actions.append(5)
 	return actions

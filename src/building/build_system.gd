@@ -31,7 +31,7 @@ var _current := 0          # see current_block_type()
 var _state: int = GameState.BUILDING
 var _stable_timer := 0.0
 
-var _blocks := []          # [{node: RigidBody3D, spawn: Vector3}]
+var _blocks := []          # [{node: RigidBody3D, spawn: Vector3, cell: Vector3i}]
 
 var _ghost: MeshInstance3D
 
@@ -41,8 +41,11 @@ func _ready() -> void:
 
 # --- Placement -------------------------------------------------------------
 
-## Drop a block of the selected type at the cursor.
+## Drop a block of the selected type at the cursor. Does nothing where the rules
+## of the board don't allow it.
 func place() -> void:
+	if not can_place():
+		return
 	var cell := board.resolve(_cursor)
 	var spec := BLOCKS[_current]
 
@@ -70,7 +73,7 @@ func place() -> void:
 	body.position = pos
 	add_child(body)
 
-	_blocks.append({"node": body, "spawn": pos})
+	_blocks.append({"node": body, "spawn": pos, "cell": cell})
 	board.add_block(cell, spec)
 	changed.emit()
 
@@ -128,7 +131,10 @@ func _make_ghost() -> void:
 # The keyboard (human_input.gd) and the RL agent (rl_agent_controller.gd) both
 # play through these methods.
 
+## Move the cursor by `d`. It stays where it is at the edge of the terrain.
 func move_cursor(d: Vector3i) -> void:
+	if not board.has_column(_cursor + d):
+		return
 	_cursor += d
 	changed.emit()
 
@@ -139,6 +145,23 @@ func toggle_type() -> void:
 
 func cursor_cell() -> Vector3i:
 	return _cursor
+
+## True if place() would add a block now.
+func can_place() -> bool:
+	return board.can_place(board.resolve(_cursor), BLOCKS[_current])
+
+## How the placed blocks move, one entry per block: the cell it was placed in, its
+## distance from there in meters and its speed in m/s.
+func block_motions() -> Array[Dictionary]:
+	var motions: Array[Dictionary] = []
+	for b in _blocks:
+		var node: RigidBody3D = b["node"]
+		motions.append({
+			"cell": b["cell"],
+			"shift": node.position.distance_to(b["spawn"]),
+			"speed": node.linear_velocity.length(),
+		})
+	return motions
 
 ## Index in BLOCKS of the selected type.
 func current_block_type() -> int:

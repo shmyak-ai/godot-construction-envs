@@ -38,6 +38,8 @@ func _refresh() -> void:
 	_type.text = "Block: %s (%s)" % [spec.display_name, " x ".join(dims)]
 	var c: Vector3i = bs.cursor_cell()
 	_cursor.text = "Cursor: (%d, %d, %d)  ->  lands at y=%d" % [c.x, c.y, c.z, bs.board.resolve(c).y]
+	if not bs.can_place():
+		_cursor.text += "  (this block is not allowed here)"
 	if bs.is_won():
 		_status.text = "CONNECTED - YOU WIN!   (R to restart)"
 	elif bs.is_collapsed():
