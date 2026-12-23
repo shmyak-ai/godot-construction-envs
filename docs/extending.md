@@ -155,7 +155,7 @@ the speeds, so `BuildSystem` ends the game in `_physics_process()`:
 
 ```gdscript
 # building/board.gd
-const MAX_BLOCKS := 120
+const MAX_BLOCKS := 300
 
 func blocks_left() -> int:
 	return MAX_BLOCKS - blocks.size()

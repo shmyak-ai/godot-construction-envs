@@ -143,7 +143,7 @@ Every action changes the state, except placing while the blocks are not stable o
 - A cursor that moves past the edge of the terrain goes on at the opposite edge.
 - A block can be placed on every column, in any order of types. It appears directly on top of the
   highest block, cube or ground of the column. Blocks can't be removed.
-- An episode has 120 blocks, plates and supports together (`board.gd::MAX_BLOCKS`). After the last
+- An episode has 300 blocks, plates and supports together (`board.gd::MAX_BLOCKS`). After the last
   one, action 5 does nothing and `vector[8]` is 0. If the cubes are not linked once all blocks are
   stable, the episode ends as a loss. The number of blocks left is not in the observation.
 - After a placement, the next block can be placed only when every block has stayed at or below
