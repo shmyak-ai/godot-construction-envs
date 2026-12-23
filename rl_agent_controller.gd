@@ -13,6 +13,7 @@ var bs: Node      # BuildSystem
 var world: Node   # BridgeEnvironment (owns this env's world generation / reset)
 
 var _best_gap := 1 << 30
+var _last_episode_won := false
 
 func get_action_space() -> Dictionary:
 	return {"act": {"size": 6, "action_type": "discrete"}}
@@ -35,16 +36,13 @@ func get_obs_space() -> Dictionary:
 func get_reward() -> float:
 	return reward
 
+## The world is already reset when Sync calls this, so the result is the stored
+## one. It is valid only together with `done`, which Sync clears afterwards.
 func get_info() -> Dictionary:
-	return {"is_success": bs.is_won()}
+	return {"is_success": done and _last_episode_won}
 
 func _physics_process(delta):
 	super(delta)  # increments n_steps, sets needs_reset after reset_after
-
-	# No step/time limit when a human is playing (explicit HUMAN mode or the
-	# training fallback when no trainer is connected): only win/collapse resets.
-	if heuristic == "human":
-		needs_reset = false
 
 	# Reward: +1 only when the connecting distance hits a new minimum.
 	var gap: int = bs.board.compute_gap()
@@ -52,8 +50,13 @@ func _physics_process(delta):
 		reward += 1.0
 		_best_gap = gap
 
-	# Episode boundary: end (and self-reset) on win or collapse.
-	if bs.is_won() or bs.is_collapsed():
+	if heuristic == "human":
+		# A human player (HUMAN mode, or no trainer connected) has no step limit,
+		# and the result stays on screen until they restart with R.
+		needs_reset = false
+	elif bs.is_won() or bs.is_collapsed():
+		# Episode boundary: end (and self-reset) on win or collapse.
+		_last_episode_won = bs.is_won()
 		done = true
 		needs_reset = true
 

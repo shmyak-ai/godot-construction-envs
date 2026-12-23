@@ -109,6 +109,9 @@ caveat flagged in `sync.gd:220`; the behavior matches stock `godot_rl`, so reuse
 its conventions rather than inventing new ones.) A `{"type":"reset"}` message
 resets **all** agents at once.
 
+**`info`** is `{"is_success": bool}`. It is true only in the reply where `done[i]` is true
+and the episode was a win; after a collapse it is false.
+
 ---
 
 ## 5. Bridge's observation & action spaces
