@@ -37,7 +37,7 @@ func _run() -> void:
 
 	_check(hud._type.text, "Block: PLATE (1 x 0.1 x 1)", "first block type")
 	_press(KEY_TAB)
-	_check(hud._type.text, "Block: SUPPORT (0.1 x 1 x 0.1)", "Tab selects the next block type")
+	_check(hud._type.text, "Block: SUPPORT (0.15 x 1 x 0.15)", "Tab selects the next block type")
 
 	_press(KEY_ENTER)
 	_press(KEY_KP_ENTER)
