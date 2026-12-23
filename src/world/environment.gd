@@ -34,7 +34,7 @@ var _cubes: Array = []     # all anchor cubes (incl. stacked filler), freed on r
 var _build_system: Node3D
 var _controller: Node3D
 
-## Build the BuildSystem + RLAgent for this environment. Called by the
+## Build the BuildSystem, the RLAgent, the keyboard input and the HUD for this environment. Called by the
 ## orchestrator after this node is added to the tree at its layout offset.
 func setup() -> void:
 	generate_world()
@@ -45,7 +45,6 @@ func setup() -> void:
 	_build_system.name = "BuildSystem"
 	_build_system.set_script(load("res://src/building/build_system.gd"))
 	_build_system.board.set_world(_heights, blue_cell, red_cell)
-	_build_system.show_hud = env_index == 0
 	add_child(_build_system)
 
 	# RL agent (extends AIController3D). Wire its world refs before it enters the
@@ -55,6 +54,17 @@ func setup() -> void:
 	_controller.bs = _build_system
 	_controller.world = self
 	_build_system.add_child(_controller)
+
+	var human_input: Node = load("res://src/player/human_input.gd").new()
+	human_input.name = "HumanInput"
+	human_input.bs = _build_system
+	add_child(human_input)
+
+	if env_index == 0:
+		var hud: CanvasLayer = load("res://src/player/hud.gd").new()
+		hud.name = "HUD"
+		hud.bs = _build_system
+		add_child(hud)
 
 ## (Re)build the terrain and place the cubes. Called on start and on every
 ## episode reset, so each episode trains on fresh hills and cube positions.

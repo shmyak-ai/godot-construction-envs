@@ -33,8 +33,8 @@ alters it, update `docs/trainer_env_wrapper.md` and tell the user.
   - `Sync.ControlModes.TRAINING` (current default) — connects to a Python `godot_rl`
 	trainer over TCP (default port `11008`, see `addons/godot_rl_agents/sync.gd`).
 	The Godot side blocks waiting for the trainer, so launch the Python trainer to drive it.
-  - `HUMAN` — play/test manually with the keyboard (see HUD controls in `build_system.gd`).
-	HUMAN auto-spawns a **single** environment (each BuildSystem has its own input handler,
+  - `HUMAN` — play/test manually with the keyboard (the HUD lists the controls).
+	HUMAN auto-spawns a **single** environment (each environment has its own `HumanInput`,
 	so N envs would all move at once) — no need to touch `NUM_ENVS`.
   - Switch this one variable when you want to play by hand vs. train.
 
@@ -54,7 +54,7 @@ alters it, update `docs/trainer_env_wrapper.md` and tell the user.
 
 ## Architecture
 
-Eight project scripts in `src/` (everything else under `addons/` is third-party — `godot_ai` MCP
+Ten project scripts in `src/` (everything else under `addons/` is third-party — `godot_ai` MCP
 tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the rest:
 
 ```
@@ -91,8 +91,8 @@ tests/                     run from the command line, not exported
 - **`src/building/build_system.gd`** (`Node3D`) — the game around the board. Owns
   the grid cursor, ghost preview, placement of the physics bodies, and win/lose detection
   (win = `board.is_linked()` and the structure stays still; loss = any block falls or topples). The
-  human keyboard path (`_unhandled_input`) and the RL path (`move_cursor`/`toggle_type`/
-  `place`) funnel into the same `_place()`.
+  keyboard and the RL agent both play through `move_cursor`/`toggle_type`/`place`. The `changed`
+  signal reports any change of cursor, selected type, blocks or state.
 
 - **`src/agent/observation_encoder.gd`** (static functions, no state) — turns the board, the
   cursor and the selected block type into the observation: a `CHANNELS × SIZE × SIZE` uint8
@@ -107,11 +107,16 @@ tests/                     run from the command line, not exported
   (`is_success`, `timeout`), not the current state. With a human player nothing resets by
   itself: the result stays on screen until R reloads the scene.
 
+- **`src/player/human_input.gd`** (`Node`) — turns keys into calls of the `BuildSystem` methods.
+  R reloads the scene once a game has ended.
+
+- **`src/player/hud.gd`** (`CanvasLayer`) — the on-screen text. Redraws on `BuildSystem.changed`.
+
 - **`src/player/fly_camera.gd`** (`Camera3D`) — spectator camera (WASD/EQ move, hold RMB to look).
 
-Key wiring detail: `environment.gd::setup()` injects world data (`board.set_world(...)`,
-`show_hud`, and the `bs`/`world` back-references) into
-`BuildSystem` and the controller **before** those nodes enter the tree, so their `_ready()`
+Key wiring detail: `environment.gd::setup()` injects world data (`board.set_world(...)` and the
+`bs`/`world` references) into `BuildSystem`, `RLAgent`, `HumanInput` and `HUD` **before**
+those nodes enter the tree, so their `_ready()`
 sees populated state. If you add fields that `_ready()` depends on, set them before
 `add_child()`. The controller's `world` is its `BridgeEnvironment`, so each agent resets
 only its own sub-env on done (correct per-env autoreset).
@@ -150,6 +155,7 @@ is identical regardless of an environment's offset. Only env index 0 draws the H
 ```bash
 godot --headless --path . --script res://tests/test_board.gd                       # grid rules
 godot --headless --path . --script res://tests/test_observation_encoder.gd         # observation image
+godot --headless --path . --script res://tests/test_player.gd                      # keyboard and HUD
 godot --headless --path . --script res://tests/test_episode_end.gd                 # reporting of episode ends
 godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd    # whole game
 ```

@@ -1,0 +1,46 @@
+extends CanvasLayer
+## On-screen text for one environment: the selected block, the cursor, the state
+## of the game and the controls. Only reads the BuildSystem.
+
+const BlockSpec := preload("res://src/building/block_spec.gd")
+
+var bs: Node      # BuildSystem, set before this node enters the tree
+
+var _type: Label
+var _cursor: Label
+var _status: Label
+
+func _ready() -> void:
+	var box := VBoxContainer.new()
+	box.position = Vector2(16, 16)
+	add_child(box)
+	_type = _new_label(box)
+	_cursor = _new_label(box)
+	_status = _new_label(box)
+	var controls := _new_label(box)
+	controls.text = "Move: WASD  E/Q  (Shift=fast)   Look: hold Right Mouse\nCursor: Arrows   Tab: switch block   Enter: place   R: restart"
+	bs.changed.connect(_refresh)
+	_refresh()
+
+func _new_label(parent: Node) -> Label:
+	var l := Label.new()
+	l.add_theme_color_override("font_color", Color.WHITE)
+	l.add_theme_color_override("font_outline_color", Color.BLACK)
+	l.add_theme_constant_override("outline_size", 4)
+	parent.add_child(l)
+	return l
+
+func _refresh() -> void:
+	var spec: BlockSpec = bs.BLOCKS[bs.current_block_type()]
+	var dims: Array[String] = []
+	for length in [spec.size.x, spec.size.y, spec.size.z]:
+		dims.append(String.num(length, 2).trim_suffix(".0"))
+	_type.text = "Block: %s (%s)" % [spec.display_name, " x ".join(dims)]
+	var c: Vector3i = bs.cursor_cell()
+	_cursor.text = "Cursor: (%d, %d, %d)  ->  lands at y=%d" % [c.x, c.y, c.z, bs.board.resolve(c).y]
+	if bs.is_won():
+		_status.text = "CONNECTED - YOU WIN!   (R to restart)"
+	elif bs.is_collapsed():
+		_status.text = "COLLAPSED!   (R to restart)"
+	else:
+		_status.text = "Status: building..."

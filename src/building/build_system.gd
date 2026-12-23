@@ -4,6 +4,9 @@ extends Node3D
 ## the blue and red cubes and the structure stays standing) and the loss (any
 ## placed block falls or topples = collapse).
 
+## The cursor, the selected type, the placed blocks or the state has changed.
+signal changed
+
 const Board := preload("res://src/building/board.gd")
 const BlockSpec := preload("res://src/building/block_spec.gd")
 
@@ -15,7 +18,6 @@ const BLOCKS: Array[BlockSpec] = [
 
 # --- Set by environment.gd before this node enters the tree ---
 var board := Board.new()         # grid state and rules (terrain, cubes, blocks)
-var show_hud := true             # only one env draws the on-screen HUD overlay
 
 enum GameState { BUILDING, WON, COLLAPSED }
 
@@ -32,42 +34,15 @@ var _stable_timer := 0.0
 var _blocks := []          # [{node: RigidBody3D, spawn: Vector3}]
 
 var _ghost: MeshInstance3D
-var _hud_type: Label
-var _hud_cursor: Label
-var _hud_status: Label
 
 func _ready() -> void:
 	_cursor = board.blue_cell
 	_make_ghost()
-	if show_hud:
-		_make_hud()
-	_update_hud()
-
-# --- Input -----------------------------------------------------------------
-
-func _unhandled_input(event: InputEvent) -> void:
-	if not (event is InputEventKey and event.pressed and not event.echo):
-		return
-	if event.keycode == KEY_R:
-		if _state != GameState.BUILDING:
-			get_tree().reload_current_scene()
-		return
-	if _state != GameState.BUILDING:
-		return
-	match event.keycode:
-		KEY_LEFT: _cursor.x -= 1
-		KEY_RIGHT: _cursor.x += 1
-		KEY_UP: _cursor.z -= 1
-		KEY_DOWN: _cursor.z += 1
-		KEY_TAB:
-			toggle_type()
-		KEY_ENTER, KEY_KP_ENTER:
-			_place()
-	_update_hud()
 
 # --- Placement -------------------------------------------------------------
 
-func _place() -> void:
+## Drop a block of the selected type at the cursor.
+func place() -> void:
 	var cell := board.resolve(_cursor)
 	var spec := BLOCKS[_current]
 
@@ -97,6 +72,7 @@ func _place() -> void:
 
 	_blocks.append({"node": body, "spawn": pos})
 	board.add_block(cell, spec)
+	changed.emit()
 
 ## Center of a block that stands on the floor of its cell.
 func _world_pos(cell: Vector3i, spec: BlockSpec) -> Vector3:
@@ -133,9 +109,9 @@ func _all_still() -> bool:
 
 func _set_state(state: int) -> void:
 	_state = state
-	_update_hud()
+	changed.emit()
 
-# --- Ghost + HUD -----------------------------------------------------------
+# --- Ghost -----------------------------------------------------------------
 
 func _make_ghost() -> void:
 	_ghost = MeshInstance3D.new()
@@ -148,57 +124,18 @@ func _make_ghost() -> void:
 	_ghost.material_override = mat
 	add_child(_ghost)
 
-func _make_hud() -> void:
-	var layer := CanvasLayer.new()
-	add_child(layer)
-	var box := VBoxContainer.new()
-	box.position = Vector2(16, 16)
-	layer.add_child(box)
-	_hud_type = _new_label(box)
-	_hud_cursor = _new_label(box)
-	_hud_status = _new_label(box)
-	var controls := _new_label(box)
-	controls.text = "Move: WASD  E/Q  (Shift=fast)   Look: hold Right Mouse\nCursor: Arrows   Tab: switch block   Enter: place   R: restart"
-
-func _new_label(parent: Node) -> Label:
-	var l := Label.new()
-	l.add_theme_color_override("font_color", Color.WHITE)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 4)
-	parent.add_child(l)
-	return l
-
-func _update_hud() -> void:
-	if not show_hud:
-		return
-	var spec := BLOCKS[_current]
-	var dims: Array[String] = []
-	for length in [spec.size.x, spec.size.y, spec.size.z]:
-		dims.append(String.num(length, 2).trim_suffix(".0"))
-	_hud_type.text = "Block: %s (%s)" % [spec.display_name, " x ".join(dims)]
-	var rc := board.resolve(_cursor)
-	_hud_cursor.text = "Cursor: (%d, %d, %d)  ->  lands at y=%d" % [_cursor.x, _cursor.y, _cursor.z, rc.y]
-	match _state:
-		GameState.WON: _hud_status.text = "CONNECTED - YOU WIN!   (R to restart)"
-		GameState.COLLAPSED: _hud_status.text = "COLLAPSED!   (R to restart)"
-		_: _hud_status.text = "Status: building..."
-
-# --- RL agent API (driven by rl_agent_controller.gd) -----------------------
-# These mirror the keyboard actions so a training agent and a human use the
-# same placement code path.
+# --- Player API ------------------------------------------------------------
+# The keyboard (human_input.gd) and the RL agent (rl_agent_controller.gd) both
+# play through these methods.
 
 func move_cursor(d: Vector3i) -> void:
 	_cursor += d
-	_update_hud()
+	changed.emit()
 
 func toggle_type() -> void:
 	_current = (_current + 1) % BLOCKS.size()
 	(_ghost.mesh as BoxMesh).size = BLOCKS[_current].size
-	_update_hud()
-
-func place() -> void:
-	_place()
-	_update_hud()
+	changed.emit()
 
 func cursor_cell() -> Vector3i:
 	return _cursor
@@ -223,5 +160,4 @@ func rl_reset() -> void:
 	_cursor = board.blue_cell
 	_state = GameState.BUILDING
 	_stable_timer = 0.0
-	if _ghost:
-		_update_hud()
+	changed.emit()
