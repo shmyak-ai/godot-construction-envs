@@ -16,7 +16,7 @@ cubes and agent), so one process is already a vectorized environment of size N.
 - Observation: a `6 × 25 × 25` uint8 top-down image (`map_2d`).
 - Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
 
-See `CLAUDE.md` for the code architecture.
+The game scripts are in `src/`. See `CLAUDE.md` for the code architecture.
 
 ## Installing the addons
 
@@ -55,7 +55,7 @@ the plugin loads before its icon has been imported.
 ## Running in the editor
 
 Open the project in Godot 4.8 and run the main scene (`voxel_terrain.tscn`). The
-run mode is the `CONTROL_MODE` variable at the top of `voxel_terrain.gd`:
+run mode is the `CONTROL_MODE` variable at the top of `src/voxel_terrain.gd`:
 
 - `Sync.ControlModes.HUMAN` — play by hand (auto-runs a **single** environment).
   Controls are shown in the on-screen HUD.

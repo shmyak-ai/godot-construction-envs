@@ -4,8 +4,8 @@ extends SceneTree
 ##
 ## godot --headless --path . --script res://tests/test_episode_end.gd
 
-const EnvScript := preload("res://environment.gd")
-const BuildSystem := preload("res://build_system.gd")
+const EnvScript := preload("res://src/world/environment.gd")
+const BuildSystem := preload("res://src/building/build_system.gd")
 
 var _checks := 0
 var _failures := 0

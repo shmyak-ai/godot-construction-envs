@@ -3,9 +3,9 @@ extends SceneTree
 ##
 ## godot --headless --path . --script res://tests/test_board.gd
 
-const Board := preload("res://building/board.gd")
-const PLATE := preload("res://building/blocks/plate.tres")
-const SUPPORT := preload("res://building/blocks/support.tres")
+const Board := preload("res://src/building/board.gd")
+const PLATE := preload("res://src/building/blocks/plate.tres")
+const SUPPORT := preload("res://src/building/blocks/support.tres")
 
 var _checks := 0
 var _failures := 0

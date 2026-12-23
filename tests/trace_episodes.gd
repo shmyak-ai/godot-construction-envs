@@ -6,7 +6,7 @@ extends SceneTree
 ##
 ## godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd
 
-const EnvScript := preload("res://environment.gd")
+const EnvScript := preload("res://src/world/environment.gd")
 const EPISODES := 60
 const MAX_STEPS := 400     # per episode, before it is cut off
 

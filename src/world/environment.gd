@@ -43,14 +43,14 @@ func setup() -> void:
 	# data it needs before it enters the tree (so its _ready sees it).
 	_build_system = Node3D.new()
 	_build_system.name = "BuildSystem"
-	_build_system.set_script(load("res://build_system.gd"))
+	_build_system.set_script(load("res://src/building/build_system.gd"))
 	_build_system.board.set_world(_heights, blue_cell, red_cell)
 	_build_system.show_hud = env_index == 0
 	add_child(_build_system)
 
 	# RL agent (extends AIController3D). Wire its world refs before it enters the
 	# tree, then it adds itself to the "AGENT" group in _ready.
-	_controller = load("res://rl_agent_controller.gd").new()
+	_controller = load("res://src/agent/rl_agent_controller.gd").new()
 	_controller.name = "RLAgent"
 	_controller.bs = _build_system
 	_controller.world = self

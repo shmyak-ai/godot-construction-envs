@@ -11,7 +11,7 @@ supports) to build a standing bridge between them. The game is driven either by 
 
 - Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
 - Main scene: `voxel_terrain.tscn` (`uid://5xfrnni0gg0l`), a one-node scene with
-  `voxel_terrain.gd` attached. Nearly everything (environments, terrain, cubes, lighting,
+  `src/voxel_terrain.gd` attached. Nearly everything (environments, terrain, cubes, lighting,
   camera, HUD, build system, RL nodes) is built **in code at runtime**, not in the scene.
 - One Godot process hosts **N independent environments** at once (vectorization): each is
   a self-contained world+agent (`environment.gd`), laid out side by side at an X/Z offset.
@@ -54,30 +54,41 @@ alters it, update `docs/trainer_env_wrapper.md` and tell the user.
 
 ## Architecture
 
-Seven project scripts (everything else under `addons/` is third-party — `godot_ai` MCP
+Seven project scripts in `src/` (everything else under `addons/` is third-party — `godot_ai` MCP
 tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the rest:
 
-- **`voxel_terrain.gd`** (`Node3D`, the main scene root) — orchestrator. Sets up the one
+```
+voxel_terrain.tscn         main scene, holds only the script below
+src/
+  voxel_terrain.gd         orchestrator
+  world/                   one environment: terrain and cubes
+  building/                the game: grid rules, block types, placement, win/lose
+  agent/                   the RL interface
+  player/                  what only a human uses
+tests/                     run from the command line, not exported
+```
+
+- **`src/voxel_terrain.gd`** (`Node3D`, the main scene root) — orchestrator. Sets up the one
   shared lighting + fly camera, spawns N `BridgeEnvironment` instances on a near-square
   grid (X/Z offset `GRID + ENV_GAP` apart so their physics don't interfere), and adds the
   single `Sync` node **last** so it discovers every agent. Reads `--n_envs` / `NUM_ENVS`.
 
-- **`environment.gd`** (`class_name BridgeEnvironment`, `Node3D`) — one self-contained
+- **`src/world/environment.gd`** (`class_name BridgeEnvironment`, `Node3D`) — one self-contained
   environment. Generates the GRID×GRID noise terrain (a `MultiMeshInstance3D` plus a
   matching `StaticBody3D` of per-column box colliders), stacks the two anchor cubes to a
   common height, and creates this env's `BuildSystem` + `RLAgent`. `generate_world()` is
   the per-episode reset; all children inherit this node's offset transform.
 
-- **`building/board.gd`** (`RefCounted`, no nodes) — the grid state and every rule that needs
+- **`src/building/board.gd`** (`RefCounted`, no nodes) — the grid state and every rule that needs
   no physics: filled cells, where a block lands (`resolve`), whether plates link the cubes
   (`is_linked`), and the reward distance (`compute_gap`). Each `BuildSystem` owns one as `board`.
 
-- **`building/block_spec.gd`** (`Resource`) — describes one block type: name, size, color,
+- **`src/building/block_spec.gd`** (`Resource`) — describes one block type: name, size, color,
   whether it `connects` the cubes, and its observation channel. The types are the
-  `building/blocks/*.tres` files listed in `build_system.gd::BLOCKS`. No other code names a
+  `src/building/blocks/*.tres` files listed in `build_system.gd::BLOCKS`. No other code names a
   block type.
 
-- **`build_system.gd`** (`Node3D`) — the game around the board, and the RL observation. Owns
+- **`src/building/build_system.gd`** (`Node3D`) — the game around the board, and the RL observation. Owns
   the grid cursor, ghost preview, placement of the physics bodies, and win/lose detection
   (win = `board.is_linked()` and the structure stays still; loss = any block falls or topples). The
   human keyboard path (`_unhandled_input`) and the RL path (`move_cursor`/`toggle_type`/
@@ -85,7 +96,7 @@ tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the 
   `build_obs_image()` returns a `IMG_CHANNELS × IMG_SIZE × IMG_SIZE` uint8 top-down,
   channel-major image (heights encoded in `HEIGHT_UNIT` = 0.1 m steps).
 
-- **`rl_agent_controller.gd`** (`AIController3D`) — the RL agent. Action space is one
+- **`src/agent/rl_agent_controller.gd`** (`AIController3D`) — the RL agent. Action space is one
   discrete head of size 6 (move ±x/±z, toggle block, place); observation is the
   `build_system` image under obs key `map_2d`; reward is +1 each time the blue↔red
   connecting distance (`Board.compute_gap`, Chebyshev) reaches a new minimum at a connectable
@@ -94,7 +105,7 @@ tooling and `godot_rl_agents`). The data flow is one orchestrator wiring up the 
   (`is_success`, `timeout`), not the current state. With a human player nothing resets by
   itself: the result stays on screen until R reloads the scene.
 
-- **`fly_camera.gd`** (`Camera3D`) — spectator camera (WASD/EQ move, hold RMB to look).
+- **`src/player/fly_camera.gd`** (`Camera3D`) — spectator camera (WASD/EQ move, hold RMB to look).
 
 Key wiring detail: `environment.gd::setup()` injects world data (`board.set_world(...)`,
 `show_hud`, and the `bs`/`world` back-references) into
@@ -112,6 +123,8 @@ is identical regardless of an environment's offset. Only env index 0 draws the H
 
 ## Where new code goes
 
+- Game scripts go in the folder of `src/` that matches their job. When you move one, move its
+  `.uid` file with it and update the `res://` paths that name it.
 - A rule that can be decided from grid cells alone belongs in `Board`, with a check in
   `tests/test_board.gd`. A rule that needs positions or velocities of the physics bodies
   belongs in `BuildSystem`.

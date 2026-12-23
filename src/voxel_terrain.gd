@@ -19,7 +19,7 @@ const ENV_GAP := 4        # meters of empty space between adjacent environments
 
 # Preloaded by path (not via the global class_name) so it resolves regardless of
 # the editor's global-class registration state.
-const EnvScene := preload("res://environment.gd")
+const EnvScene := preload("res://src/world/environment.gd")
 
 func _ready() -> void:
 	_setup_lighting()
@@ -84,7 +84,7 @@ func _setup_player() -> void:
 	# Free-fly camera the player navigates with, aimed at the first environment.
 	var size := environment_size()
 	var cam := Camera3D.new()
-	cam.set_script(load("res://fly_camera.gd"))
+	cam.set_script(load("res://src/player/fly_camera.gd"))
 	add_child(cam)
 	cam.position = Vector3(size + 8, size * 0.8, size + 8)
 	cam.look_at(Vector3(size * 0.5, 3.0, size * 0.5), Vector3.UP)

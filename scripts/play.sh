@@ -12,7 +12,7 @@ PORT=5979
 SIZE=${1:-2880x1800}
 
 set_mode() {
-	sed -i "s/^var CONTROL_MODE := .*/var CONTROL_MODE := Sync.ControlModes.$1/" voxel_terrain.gd
+	sed -i "s/^var CONTROL_MODE := .*/var CONTROL_MODE := Sync.ControlModes.$1/" src/voxel_terrain.gd
 }
 
 if (exec 3<>"/dev/tcp/localhost/$PORT") 2>/dev/null; then

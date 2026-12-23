@@ -4,13 +4,13 @@ extends Node3D
 ## the blue and red cubes and the structure stays standing) and the loss (any
 ## placed block falls or topples = collapse).
 
-const Board := preload("res://building/board.gd")
-const BlockSpec := preload("res://building/block_spec.gd")
+const Board := preload("res://src/building/board.gd")
+const BlockSpec := preload("res://src/building/block_spec.gd")
 
 ## The block types a player can choose, in the order that toggle_type() cycles.
 const BLOCKS: Array[BlockSpec] = [
-	preload("res://building/blocks/plate.tres"),
-	preload("res://building/blocks/support.tres"),
+	preload("res://src/building/blocks/plate.tres"),
+	preload("res://src/building/blocks/support.tres"),
 ]
 
 # --- Set by environment.gd before this node enters the tree ---

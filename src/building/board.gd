@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Cells are integer Vector3i (x, y, z), y being the height in voxels.
 
-const BlockSpec := preload("res://building/block_spec.gd")
+const BlockSpec := preload("res://src/building/block_spec.gd")
 
 var heights: Array = []          # heights[x][z] = terrain column height
 var blue_cell := Vector3i.ZERO   # cell occupied by the blue cube
