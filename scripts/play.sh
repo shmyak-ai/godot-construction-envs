@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Play the game by keyboard on a virtual display that a VNC viewer can show.
 # Sets CONTROL_MODE to HUMAN for the session and to TRAINING when it ends.
-# Usage: scripts/play.sh [WIDTHxHEIGHT]    (Ctrl+C to stop)
+# With --watch it opens only the display, in which Claude Code starts and plays a game.
+# Usage: scripts/play.sh [--watch] [WIDTHxHEIGHT]    (Ctrl+C to stop)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # A shell started by "ssh <host> <command>" may not have this directory in PATH.
@@ -9,6 +10,11 @@ PATH="$HOME/.local/bin:$PATH"
 
 DISPLAY_NUM=79
 PORT=5979
+WATCH=
+if [ "${1:-}" = --watch ]; then
+	WATCH=1
+	shift
+fi
 SIZE=${1:-2880x1800}
 
 set_mode() {
@@ -21,13 +27,13 @@ if (exec 3<>"/dev/tcp/localhost/$PORT") 2>/dev/null; then
 fi
 
 cleanup() {
-	set_mode TRAINING
+	[ "$WATCH" ] || set_mode TRAINING
 	kill $(jobs -p) 2>/dev/null || true
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM HUP
 
-set_mode HUMAN
+[ "$WATCH" ] || set_mode HUMAN
 Xtigervnc ":$DISPLAY_NUM" -geometry "$SIZE" -localhost -SecurityTypes None -rfbport "$PORT" 2>/dev/null &
 display=$!
 until (exec 3<>"/dev/tcp/localhost/$PORT") 2>/dev/null; do
@@ -36,6 +42,10 @@ until (exec 3<>"/dev/tcp/localhost/$PORT") 2>/dev/null; do
 done
 
 echo "Display ready on localhost:$PORT. Press Ctrl+C to stop."
+if [ "$WATCH" ]; then
+	wait "$display"
+	exit
+fi
 # In the background, so that the traps run at once instead of after the game exits.
 DISPLAY=":$DISPLAY_NUM" godot --path . --resolution "$SIZE" &
 wait $!

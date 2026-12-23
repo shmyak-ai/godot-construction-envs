@@ -66,6 +66,7 @@ src/
   agent/                   the RL interface
   player/                  what only a human uses
 tests/                     run from the command line, not exported
+tools/live/                lets Claude play a game while the user watches, not exported
 ```
 
 - **`src/voxel_terrain.gd`** (`Node3D`, the main scene root) — orchestrator. Sets up the one
@@ -167,6 +168,45 @@ godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd 
 `trace_episodes.gd` plays seeded episodes and prints a hash of all observations, rewards and
 episode ends. For a refactoring, run it before and after: the hash must not change. A change
 to the rules, the terrain or the observation is expected to change it.
+
+## When the user says "play"
+
+It means: you play one game yourself, live, while the user watches it in a window. Don't start the
+keyboard mode, a replay or a trainer. The user mostly works remotely over SSH, so this machine has
+no screen they can see. The game appears on a virtual display that they open from their own computer.
+
+`tools/live/play.gd` runs the real game from a seed (which fixes the terrain and the cubes) and
+plays the moves you send. The syntax of the moves is at the top of the script.
+
+1. Check that the display is open: port 5979 answers. If not, ask the user to run
+   `play_remote.sh <ssh-host> --watch` on their own computer, and wait. At this machine without
+   SSH, `scripts/play.sh --watch` opens the same display for a VNC viewer.
+2. Choose a new seed with an interesting map: cubes far apart, with a valley or a hill between them.
+   Without moves this prints the map (terrain heights and cube cells):
+
+   ```bash
+   godot --headless --fixed-fps 60 --path . --script res://tools/live/play.gd -- --seed=<seed>
+   ```
+
+   Add `--moves="t 3r p"` to try moves before the live game.
+3. Start the live game as a background task, with an empty moves file in a temporary folder:
+
+   ```bash
+   DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --seed=<seed> --moves_file=<file>
+   ```
+
+4. Append moves to the file in small groups (`echo "3l p" >> <file>`). About a second after each
+   group the output has a `state=` line with the cursor and the remaining gap. Check it before the
+   next group: a gap that stops shrinking while you lay plates means a hole in the deck.
+5. The result stays on screen, so leave it there and tell the user how the game went. Before the
+   next game, append `q` to close this one. After the user closes the viewer, check that your game
+   process has ended, and stop it if not.
+
+The user can fly the camera during the game, but the building keys are off.
+
+Tips: a support is 1 m high, so stack them until they reach the row of the cubes. Every plate over
+lower ground needs its own support, because plates are not joined to each other. Place the supports
+of a valley on the way across and the plates on the way back, to switch type less often.
 
 ## Verifying GDScript changes
 
