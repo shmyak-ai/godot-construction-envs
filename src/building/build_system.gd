@@ -25,7 +25,7 @@ enum GameState { BUILDING, WON, COLLAPSED, OUT_OF_BLOCKS }
 const FAIL_Y := -3.0          # below this = block fell off the world
 const COLLAPSE_DIST := 0.2    # moved this far from where placed = collapse
 const V_STILL := 0.15         # speed under this counts as "at rest"
-const STABLE_TIME := 1.0      # must stay connected + still this long to win
+const STABLE_TIME := 10.0     # must stay connected + still this long to win
 ## All blocks must be still this long before the next one can be placed. A new block starts
 ## at speed 0, so a check of the speed alone would pass at once.
 const SETTLE_TIME := 0.25

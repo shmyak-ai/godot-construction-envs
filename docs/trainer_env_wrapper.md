@@ -143,7 +143,7 @@ Every action changes the state, except placing while the blocks are not stable o
 - A cursor that moves past the edge of the terrain goes on at the opposite edge.
 - A block can be placed on every column, in any order of types. It appears directly on top of the
   highest block, cube or ground of the column. Blocks can't be removed.
-- An episode has 300 blocks, plates and supports together (`board.gd::MAX_BLOCKS`). After the last
+- An episode has 130 blocks, plates and supports together (`board.gd::MAX_BLOCKS`). After the last
   one, action 5 does nothing and `vector[8]` is 0. If the cubes are not linked once all blocks are
   stable, the episode ends as a loss. The number of blocks left is not in the observation.
 - After a placement, the next block can be placed only when every block has stayed at or below
@@ -157,7 +157,7 @@ side by side and their heights differ by at most two layers (0.2 m), at any heig
 height where they were placed. A cube is linked to the uppermost plate of a column beside it if that
 plate is at most two layers lower or higher than the cube's top. So a bridge can rise and fall in steps
 of up to two layers, and one more plate on a finished bridge can break the link. Columns that touch only
-at a corner don't link. To win, the structure must then stay still for one second. A block that moves more than 0.2 m from its place is a collapse.
+at a corner don't link. To win, the structure must then stay still for 10 seconds. A block that moves more than 0.2 m from its place is a collapse.
 
 **Action encoding on the wire.** The `action` field is a list **per agent** of
 action-head dicts: `[{"act": 3}, {"act": 0}, …]` (length N, values are plain
@@ -208,7 +208,7 @@ are below the deck, and layers 61 to 64 are above it. What is higher is not show
 | 3 | selected block type: 0 = plate, 1 = support | 0 to 1 |
 | 4 | largest distance of a block from the place where it was put, in m | 0 to 1 |
 | 5 | largest speed of a block, in m/s | 0 to 1 |
-| 6 | time that the finished bridge has stood still, as a fraction of the 1 s it has to | 0 to 1 |
+| 6 | time that the finished bridge has stood still, as a fraction of the 10 s it has to | 0 to 1 |
 | 7 | steps left, as a fraction of the step limit | 0 to 1 |
 | 8 | 1 if a block can be placed now, 0 if the blocks are not stable yet or none are left | 0 or 1 |
 

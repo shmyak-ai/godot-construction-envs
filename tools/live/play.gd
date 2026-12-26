@@ -22,7 +22,7 @@ const ACTIONS := "lrudtp"      # position = action number of the agent
 const CELLS := ".#C+=ps"      # position = value of the cell in the grid
 const MOVE_FRAMES := 10        # physics frames after a cursor move or type switch
 const PLACE_FRAMES := 30       # after placing, so that the viewer can follow
-const REPORT_FRAMES := 70      # after the last move, when a win (1 s at rest) is known
+const REPORT_FRAMES := 70      # after the last move, when the blocks have usually settled
 
 var _agent: Node
 var _moves_file := ""

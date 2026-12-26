@@ -17,7 +17,7 @@ const LEVELS_PER_METER := 10
 
 ## Blocks of all types together that can be placed in one game. Enough for supports with a
 ## plate on top on every map.
-const MAX_BLOCKS := 300
+const MAX_BLOCKS := 130
 
 var heights: Array = []          # heights[x][z] = terrain column height
 var blue_cell := Vector3i.ZERO   # cell that the top of the blue cube reaches into

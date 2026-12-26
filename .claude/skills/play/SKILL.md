@@ -26,7 +26,7 @@ You must know exactly what the agent knows, and find your own way to play:
 **Map.** 25 × 25 columns of 1 m × 1 m, x from 0 to 24 and z from 0 to 24. The river runs along z.
 The cursor starts at the blue cube.
 
-**Blocks.** A game has 300 blocks, plates and supports together. Placed blocks are physics bodies and can't be
+**Blocks.** A game has 130 blocks, plates and supports together. Placed blocks are physics bodies and can't be
 removed.
 
 | Block | Width | Height | Links the cubes |
@@ -45,9 +45,9 @@ uppermost plate of a column beside it if that plate is in layers 58 to 62. Corne
 
 **End.**
 
-- Won: the cubes are linked and every block stays still for 1 second.
+- Won: the cubes are linked and every block stays still for 10 seconds.
 - Collapsed: a block moves more than 0.2 m from the place where it was put.
-- Out of blocks: all 300 blocks are placed and still, and the cubes are not linked.
+- Out of blocks: all 130 blocks are placed and still, and the cubes are not linked.
 - A live game has no step limit, so the value for the steps left stays at 1.
 
 ## Moves
