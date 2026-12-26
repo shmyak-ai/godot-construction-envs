@@ -75,12 +75,11 @@ func has_column(cell: Vector3i) -> bool:
 
 # --- Connectivity ----------------------------------------------------------
 
-## In this section a "plate" is any block whose spec has `connects` set. Only plates level
-## with the tops of the cubes or higher link. Two of them link when they lie side by side
-## and at most MAX_RISE levels apart. Corners don't count. A cube counts as a plate level
-## with its top.
+## In this section a "plate" is any block whose spec has `connects` set. Two plates
+## link when they lie side by side and at most MAX_RISE levels apart, at any height. Corners
+## don't count. A cube counts as a plate level with its top.
 
-const MAX_RISE := 1
+const MAX_RISE := 2
 
 const SIDES: Array[Vector3i] = [
 	Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
@@ -133,16 +132,14 @@ func has_route(max_stack: int) -> bool:
 				queue.append(nb)
 	return false
 
-## Spots of the plates that a chain of plates links to a cube. The chain never goes below
-## the top of the cube.
+## Spots of the plates that a chain of plates links to a cube.
 func _plates_reachable_from(cube_cell: Vector3i) -> Dictionary:
 	var found := {}
-	var start := _cube_spot(cube_cell)
-	var queue: Array[Vector3i] = [start]
+	var queue: Array[Vector3i] = [_cube_spot(cube_cell)]
 	while not queue.is_empty():
 		var s: Vector3i = queue.pop_back()
 		for side in SIDES:
-			for level in range(maxi(start.y, s.y - MAX_RISE), s.y + MAX_RISE + 1):
+			for level in range(s.y - MAX_RISE, s.y + MAX_RISE + 1):
 				var nb := Vector3i(s.x + side.x, level, s.z + side.z)
 				if blocks.has(nb) and blocks[nb].connects and not found.has(nb):
 					found[nb] = true

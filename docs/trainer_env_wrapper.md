@@ -151,11 +151,10 @@ Every action changes the state, except placing while the blocks are not stable o
   does nothing, and `vector[8]` is 0. The other actions work, and the steps count toward the step
   limit.
 
-The bridge is complete when a chain of plates links the cubes. Only plates level with the tops of the
-cubes or higher count, by the height where they were placed. Plates below that height can carry
-others, but never link. Two plates are linked when they lie side by side and their heights differ by
-at most one layer (0.1 m). A cube is linked to a plate beside it that is level with its top or one
-layer higher. So a bridge can rise and fall in steps of one layer. Plates that touch only at a corner
+The bridge is complete when a chain of plates links the cubes. Two plates are linked when they
+lie side by side and their heights differ by at most two layers (0.2 m), at any height. What counts is
+the height where they were placed. A cube is linked to a plate beside it that is at most
+two layers lower or higher than its top. So a bridge can rise and fall in steps of up to two layers. Plates that touch only at a corner
 don't link. To win, the structure must then stay still for one second. A block that moves more than 0.2 m from its place is a collapse.
 
 **Action encoding on the wire.** The `action` field is a list **per agent** of
@@ -194,7 +193,7 @@ are below the deck, and layers 61 to 64 are above it. What is higher is not show
 | 1 | ground |
 | 2 | cube (blue and red look the same) |
 | 3 | empty, but the next block would fill it: 1 cell for a plate, up to 10 for a support |
-| 4 | plate that a chain of plates links to a cube (layer 60 or higher) |
+| 4 | plate that a chain of plates links to a cube |
 | 5 | any other plate |
 | 6 | support |
 

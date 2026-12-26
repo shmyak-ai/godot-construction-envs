@@ -38,9 +38,9 @@ removed.
 top of the highest block, cube or ground of the column. The next block can be placed only when every
 block has stayed at or below 0.15 m/s for 0.25 s. The cursor and the block type can change meanwhile.
 
-**Link.** A chain of plates must link the cubes. Only plates level with the tops of the cubes (layer 60)
-or higher count. Two of them are linked when they lie side by side and at most one layer apart in
-height. A cube is linked to a plate beside it in layer 60 or 61. Corners don't link.
+**Link.** A chain of plates must link the cubes. Two plates are linked when they lie side by
+side and at most two layers apart in height, at any height. The tops of the cubes are in layer 60. A cube is linked to a plate beside it in
+layers 58 to 62. Corners don't link.
 
 **End.**
 

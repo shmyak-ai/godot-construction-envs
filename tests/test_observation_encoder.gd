@@ -79,9 +79,9 @@ func _test_linked_plates() -> void:
 	_check(_column(grid, 9, 12), "6x60 4x1 0x4", "a plate beside the red cube is linked")
 	_check(_column(grid, 7, 12), "6x60 5x1 0x4", "a loose plate is not")
 	b.clear_blocks()
-	_stack(b, 9, 12, "psssssspp")
+	_stack(b, 9, 12, "pssssssppp")
 	grid = ObservationEncoder.encode_grid(b, Vector3i.ZERO, PLATE)
-	_check(_column(grid, 9, 12), "5x1 6x60 4x1 5x1 0x2", "one plate higher is linked, two are not")
+	_check(_column(grid, 9, 12), "5x1 6x60 4x2 5x1 0x1", "up to two plates higher is linked, three are not")
 
 func _test_next_block() -> void:
 	var b := _make_board()
