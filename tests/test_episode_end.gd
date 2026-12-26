@@ -60,8 +60,9 @@ func _test_out_of_blocks() -> void:
 		if linked:
 			var blue: Vector3i = bs.board.blue_cell
 			bs.board.set_world(bs.board.heights, blue, blue + Vector3i(2, 0, 0))
-			# Stands in for a plate of the deck, whatever the terrain below it.
-			bs.board.blocks[(blue + Vector3i(1, 0, 0)) * Vector3i(1, 10, 1)] = BuildSystem.BLOCKS[0]
+			# Terrain up to the deck, so that a single plate is level with the cube tops.
+			bs.board.heights[blue.x + 1][blue.z] = blue.y
+			bs.board.add_block(blue + Vector3i(1, 0, 0), BuildSystem.BLOCKS[0])
 			_check(bs.board.is_linked(), true, "the cubes are linked")
 		while bs.board.blocks_left() > 1:
 			bs.board.add_block(Vector3i.ZERO, BuildSystem.BLOCKS[0])

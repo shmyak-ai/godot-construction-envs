@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_link()
 	_test_link_above_the_cubes()
 	_test_link_below_the_cubes()
+	_test_only_uppermost_plates_link()
 	_test_link_needs_adjacent_plates()
 	_test_link_must_touch_both_cubes()
 	_test_gap()
@@ -139,6 +140,23 @@ func _test_link_below_the_cubes() -> void:
 	_check(b.compute_gap(), 2, "the plate on the ground does not count")
 	_stack(b, 3, 1, "pppppppppp")
 	_check(b.is_linked(), true, "piles of plates up to the cube tops")
+
+func _test_only_uppermost_plates_link() -> void:
+	var b := _make_board()
+	for x in [2, 3, 4]:
+		_stack(b, x, 1, "sp")
+	_stack(b, 3, 1, "pp")
+	_check(b.is_linked(), true, "the uppermost plate is two plates higher")
+	_stack(b, 3, 1, "p")
+	_check(b.is_linked(), false, "a plate below the uppermost one does not link")
+	_check(b.compute_gap(), 2, "nor does it close the gap")
+	b.clear_blocks()
+	for x in [2, 3, 4]:
+		_stack(b, x, 1, "sp")
+	_stack(b, 3, 1, "s")
+	_check(b.is_linked(), true, "a support on the uppermost plate changes nothing")
+	_stack(b, 3, 1, "p")
+	_check(b.is_linked(), false, "a plate on that support is the uppermost one")
 
 func _test_link_needs_adjacent_plates() -> void:
 	var b := _make_board()

@@ -25,6 +25,7 @@ var red_cell := Vector3i.ZERO    # the same for the red cube; its y is the deck 
 
 var blocks: Dictionary[Vector3i, BlockSpec] = {}   # placed blocks by spot
 var _tops: Dictionary[Vector2i, int] = {}          # top level of each column with blocks
+var _top_plates: Dictionary[Vector2i, int] = {}    # level of the uppermost plate of each column
 
 ## Set the terrain and cube cells. Placed blocks are kept; see clear_blocks().
 func set_world(p_heights: Array, p_blue_cell: Vector3i, p_red_cell: Vector3i) -> void:
@@ -36,7 +37,10 @@ func set_world(p_heights: Array, p_blue_cell: Vector3i, p_red_cell: Vector3i) ->
 func add_block(cell: Vector3i, spec: BlockSpec) -> Vector3i:
 	var spot := landing_spot(cell)
 	blocks[spot] = spec
-	_tops[Vector2i(cell.x, cell.z)] = spot.y + levels_of(spec)
+	var column := Vector2i(cell.x, cell.z)
+	_tops[column] = spot.y + levels_of(spec)
+	if spec.connects:
+		_top_plates[column] = spot.y
 	return spot
 
 ## Height of a block in levels.
@@ -50,6 +54,7 @@ func blocks_left() -> int:
 func clear_blocks() -> void:
 	blocks.clear()
 	_tops.clear()
+	_top_plates.clear()
 
 # --- Columns ---------------------------------------------------------------
 
@@ -75,9 +80,10 @@ func has_column(cell: Vector3i) -> bool:
 
 # --- Connectivity ----------------------------------------------------------
 
-## In this section a "plate" is any block whose spec has `connects` set. Two plates
-## link when they lie side by side and at most MAX_RISE levels apart, at any height. Corners
-## don't count. A cube counts as a plate level with its top.
+## In this section a "plate" is any block whose spec has `connects` set. Only the uppermost
+## plate of a column links, also when supports stand on it. Two of them link when their
+## columns are side by side and they are at most MAX_RISE levels apart, at any height.
+## Corners don't count. A cube counts as a plate level with its top.
 
 const MAX_RISE := 2
 
@@ -139,11 +145,13 @@ func _plates_reachable_from(cube_cell: Vector3i) -> Dictionary:
 	while not queue.is_empty():
 		var s: Vector3i = queue.pop_back()
 		for side in SIDES:
-			for level in range(s.y - MAX_RISE, s.y + MAX_RISE + 1):
-				var nb := Vector3i(s.x + side.x, level, s.z + side.z)
-				if blocks.has(nb) and blocks[nb].connects and not found.has(nb):
-					found[nb] = true
-					queue.append(nb)
+			var column := Vector2i(s.x + side.x, s.z + side.z)
+			if not _top_plates.has(column):
+				continue
+			var nb := Vector3i(column.x, _top_plates[column], column.y)
+			if absi(nb.y - s.y) <= MAX_RISE and not found.has(nb):
+				found[nb] = true
+				queue.append(nb)
 	return found
 
 ## The spot of a plate level with the top of the cube.
