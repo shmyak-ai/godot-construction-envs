@@ -4,11 +4,12 @@ This file provides guidance to AI coding agents that work with code in this repo
 
 ## What this is
 
-A Godot 4.8 project (Forward Plus renderer, Jolt Physics): a bridge-building game that is also a
-reinforcement-learning environment, played by a human (keyboard) or by an agent through the
-`godot_rl_agents` addon.
+A Godot 4.8 project (Forward Plus renderer, Jolt Physics): construction games that are also
+reinforcement-learning environments, each in its own folder in `games/`. So far the only one is
+`bridge`, where the player builds a bridge. A game is played by a human
+(keyboard) or by an agent through the `godot_rl_agents` addon.
 
-Where to read about the game itself:
+Where to read about Bridge:
 
 - Rules, map, actions, observation, episode ends: `games/bridge/docs/trainer_env_wrapper.md`
   (Sections 4 and 5).

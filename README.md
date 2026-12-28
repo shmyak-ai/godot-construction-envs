@@ -1,9 +1,12 @@
-# Bridge
+# godot-construction-envs
 
-Bridge is a 3D bridge-building game, made in Godot 4.8, that serves as an environment for AI agents.
-The player must connect two cubes on opposite banks of a river by placing physics blocks: flat
-**plates** and thin **supports**. The bridge must link the cubes and stay standing. Each new map is
-procedurally generated.
+3D construction games, made in Godot 4.8, that serve as environments for AI agents. Each game has its
+own folder in `games/`, and the launch argument `--game=<name>` selects one. So far there is one game,
+`bridge`, and this document describes it.
+
+In **Bridge**, the player must connect two cubes on opposite banks of a river by placing physics
+blocks: flat **plates** and thin **supports**. The bridge must link the cubes and stay standing. Each
+new map is procedurally generated.
 
 The package has two main purposes:
 
@@ -148,7 +151,7 @@ A trainer that collects experience in parallel launches **exported binaries**
    `GodotEnv` appends `.x86_64` itself:
 
    ```python
-   GodotEnv(env_path="path/to/Bridge/build/bridge", port=11008, n_envs=8, show_window=False)
+   GodotEnv(env_path="path/to/godot-construction-envs/build/bridge", port=11008, n_envs=8, show_window=False)
    ```
 
 ### Training against it

@@ -10,7 +10,7 @@ PORT=5979
 
 # -tt gives the remote script a terminal, so it is stopped when the connection closes.
 ssh -tt -o ExitOnForwardFailure=yes -L "$PORT:localhost:$PORT" "$host" \
-	"~/src/Bridge/scripts/play.sh $options" </dev/null &
+	"~/src/godot-construction-envs/scripts/play.sh $options" </dev/null &
 connection=$!
 trap 'kill "$connection" 2>/dev/null || true' EXIT
 trap 'exit 130' INT TERM HUP

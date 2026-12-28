@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Bridge"
+config/name="godot-construction-envs"
 run/main_scene="uid://5xfrnni0gg0l"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"

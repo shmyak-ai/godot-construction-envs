@@ -234,7 +234,7 @@ are below the deck, and layers 61 to 64 are above it. What is higher is not show
 from godot_rl.core.godot_env import GodotEnv
 
 env = GodotEnv(
-    env_path="…/Bridge/build/bridge",  # no suffix; .x86_64 appended on Linux
+    env_path="…/godot-construction-envs/build/bridge",  # no suffix; .x86_64 appended on Linux
     port=11008,
     n_envs=8,                # forwarded as --n_envs=8
     speedup=8,
