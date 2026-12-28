@@ -78,13 +78,24 @@ The grid shows where blocks were placed. Only the vector shows whether they move
 
 ## Steps
 
-1. Check that the display is open: port 5979 answers. The user mostly works over SSH and can't see
-   the screen of this machine, so the game appears on a virtual display. If the port does not
-   answer, ask the user to run `play_remote.sh <ssh-host> --watch` on their own computer, and wait.
-   At this machine without SSH, `scripts/play.sh --watch` opens the same display for a VNC viewer.
+1. Find out where the user can see the game. Use the first row that fits:
+
+   | Check | Where the game appears |
+   |---|---|
+   | The user said where they want to watch | there |
+   | Port 5979 on localhost answers | virtual display: it is already open |
+   | `$SSH_CONNECTION` is empty, and `$DISPLAY` or `$WAYLAND_DISPLAY` is set | desktop: the user sits at this machine |
+   | `$SSH_CONNECTION` is set | virtual display: the user can't see the screen of this machine |
+   | None of these | ask the user |
+
+   The desktop needs no preparation. If the virtual display is not open yet, ask the user to run
+   `play_remote.sh <ssh-host> --watch` on their own computer, and wait until the port answers.
 2. Start the game as a background task, with an empty moves file in a temporary folder:
 
    ```bash
+   # desktop
+   godot --path . --script res://tools/live/play.gd -- --moves_file=<file>
+   # virtual display
    DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --moves_file=<file>
    ```
 
@@ -99,6 +110,6 @@ The grid shows where blocks were placed. Only the vector shows whether they move
    sends several groups, it must make this check after each group and stop when the game has ended.
 4. When the game has ended, tell the user the result and the seed. The result stays on screen, so
    leave it there. Before the next game, append `q` to close this one. After the user closes the
-   viewer, check that your game process has ended, and stop it if not.
+   game window or the viewer, check that your game process has ended, and stop it if not.
 
 The user can fly the camera during the game, but the building keys are off.

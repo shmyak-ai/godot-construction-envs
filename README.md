@@ -81,6 +81,29 @@ same map. The seed brings back the map, not the moves.
 The in-process environment count is `NUM_ENVS` (default 4), overridable at launch
 with `--n_envs=<N>`.
 
+## Letting an AI agent play
+
+An AI agent such as Claude Code can also play the game live while you watch. In Claude Code, type
+`/play` or ask for a game. This starts the skill in `.claude/skills/play/SKILL.md`, which holds the
+rules, the moves and the steps. The game opens in a window on your desktop, or, if you work over
+SSH, on a virtual display that `scripts/play_remote.sh <ssh-host> --watch` shows on your own
+computer. The skill uses `tools/live/play.gd`, which reads moves from a file and prints the
+observation as text, so another AI agent can play in the same way.
+
+The AI agent gets the same observation as the RL agent, from the same code, and its moves become the
+same six actions. The differences are:
+
+| | RL agent | AI agent |
+|---|---|---|
+| Form of the observation | numbers: `grid_2d` and `vector` | the same values as text, with equal neighboring layers printed once and the vector rounded to 3 decimals |
+| When it gets one | after every step | at the start, about a second after each group of moves, and at the end of the game |
+| Steps left (`vector[7]`) | falls from 1 to 0 | always 1, because a live game has no step limit |
+| Result | reward, `done` and `info`, but not the last observation of an episode | a `state` line, such as `building` or `won`, and the last observation; no reward |
+| Rules of the game | not given, learned from the reward | described in the skill |
+| Shortcuts | none | go to a column, repeat a move, wait until a block can be placed |
+
+The script also prints the seed of the map, only so that the same map can be played again.
+
 ## Building the binary for a trainer
 
 A trainer that collects experience in parallel launches **exported binaries**

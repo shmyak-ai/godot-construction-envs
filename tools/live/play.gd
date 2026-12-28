@@ -5,8 +5,9 @@ extends SceneTree
 ## both always know the same. The only exception is the seed of the map, which is
 ## needed to play the map again.
 ##
-## DISPLAY=:79 godot --path . --script res://tools/live/play.gd -- --moves_file=<path>
+## godot --path . --script res://tools/live/play.gd -- --moves_file=<path>
 ##
+## Put DISPLAY=:79 before it to use the virtual display of scripts/play.sh --watch.
 ## Every game has a new random map, unless --map_seed=<seed> is given. The game plays the moves that are appended to
 ## the file while it runs, until the file contains q (quit).
 ##
