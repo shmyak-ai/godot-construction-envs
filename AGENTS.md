@@ -54,8 +54,8 @@ because the game is too hard to win.
   the `godot-ai` MCP.
 - `main.gd::CONTROL_MODE` selects who plays: `TRAINING` (default) connects to a trainer
   over TCP, `HUMAN` starts a single environment for the keyboard.
-- Launch arguments: `--n_envs=<N>` sets the number of environments in the process (default
-  `NUM_ENVS`), `--map_seed=<seed>` fixes the map.
+- Launch arguments: `--game=<name>` selects the game (default `bridge`), `--n_envs=<N>` sets the
+  number of environments in the process (default `NUM_ENVS`), `--map_seed=<seed>` fixes the map.
 - `train/collect_smoke.py` is a small reference for the trainer side. It is not one of the tests.
 
 ## Architecture
@@ -66,7 +66,8 @@ The scene holds only one script. It builds everything else **in code at runtime*
 ```
 main.tscn                  main scene, holds only the script below
 shared/                    what every game uses
-  main.gd                  orchestrator: light, camera, N environments, one Sync node
+  main.gd                  orchestrator: light, camera, N environments, one Sync node, list of games
+  game_environment.gd      base of each game's environment.gd: what main.gd needs from it
   fly_camera.gd            camera of a human player
 games/bridge/              one folder per game; this is the only one so far
   environment.gd           one environment: terrain, cubes and its own nodes below
@@ -108,6 +109,9 @@ design changes. The rules behind it:
 
 - Scripts of one game go in its folder in `games/`. A game may use `shared/`, but no other game.
   When you move a script, move its `.uid` file with it and update the `res://` paths that name it.
+- A new game is a folder in `games/` with an `environment.gd` that extends
+  `shared/game_environment.gd`, and an entry in `GAMES` in `shared/main.gd`. Nothing else in
+  `shared/` may name a game.
 - A rule that can be decided from grid cells alone belongs in `Board`, with a check in
   `games/bridge/tests/test_board.gd`. A rule that needs positions or velocities of the physics bodies
   belongs in `BuildSystem`.

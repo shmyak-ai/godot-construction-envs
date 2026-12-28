@@ -1,7 +1,7 @@
 extends Node3D
-## Orchestrator for the bridge builder. Hosts a vector of independent
-## environments (each a self-contained terrain + cubes + BuildSystem + RLAgent,
-## see environment.gd) laid out side by side so one Godot process exposes
+## Orchestrator for all games. Hosts a vector of independent environments of one
+## game (each a self-contained world with its own RL agent, see
+## game_environment.gd) laid out side by side so one Godot process exposes
 ## NUM_ENVS environments to the trainer. Shared across all of them: one set of
 ## lighting, one spectator camera, and one godot_rl Sync node (which discovers
 ## every agent in the "AGENT" group and bridges them to the Python trainer).
@@ -17,31 +17,42 @@ var CONTROL_MODE := Sync.ControlModes.TRAINING
 const NUM_ENVS := 4
 const ENV_GAP := 4        # meters of empty space between adjacent environments
 
+const GameEnvironment := preload("res://shared/game_environment.gd")
+
+# The environment script of each game, by its name for the --game launch argument.
 # Preloaded by path (not via the global class_name) so it resolves regardless of
 # the editor's global-class registration state.
-const EnvScene := preload("res://games/bridge/environment.gd")
+const GAMES: Dictionary[String, GDScript] = {
+	"bridge": preload("res://games/bridge/environment.gd"),
+}
+const DEFAULT_GAME := "bridge"
 
 func _ready() -> void:
+	var game := _game_name()
+	if game not in GAMES:
+		printerr("Unknown game '%s'. Choose one of: %s." % [game, ", ".join(GAMES.keys())])
+		get_tree().quit(1)
+		return
 	_setup_lighting()
-	_setup_rl()
-	_setup_player()    # last, because the camera aims at the cubes
+	_setup_rl(GAMES[game])
+	_setup_player()    # last, because the camera aims at the finished world
 
 ## Lay out the environments on a near-square grid, then add a single Sync node
 ## last so its _get_agents() sees every agent already in the tree.
-func _setup_rl() -> void:
+func _setup_rl(env_script: GDScript) -> void:
 	# HUMAN play controls a single world; training hosts the full vector.
 	var n := 1 if CONTROL_MODE == Sync.ControlModes.HUMAN else _env_count()
-	var stride := environment_size() + ENV_GAP
 	var cols := int(ceil(sqrt(float(n))))
 
 	for i in n:
-		var env := EnvScene.new()
+		var env: GameEnvironment = env_script.new()
 		env.name = "Env%d" % i
 		env.env_index = i
 		env.fixed_map_seed = _map_seed()
 		# Spread environments out in X/Z only (Y is shared with the fall plane).
 		var col := i % cols
 		var row := i / cols
+		var stride := env.size() + ENV_GAP
 		env.position = Vector3(col * stride, 0.0, row * stride)
 		add_child(env)
 		env.setup()
@@ -53,6 +64,13 @@ func _setup_rl() -> void:
 	sync.control_mode = CONTROL_MODE
 	sync.action_repeat = 1
 	add_child(sync)
+
+## The game from the --game=<name> launch argument, or DEFAULT_GAME.
+func _game_name() -> String:
+	for arg in OS.get_cmdline_args() + OS.get_cmdline_user_args():
+		if arg.begins_with("--game="):
+			return arg.split("=")[1]
+	return DEFAULT_GAME
 
 ## NUM_ENVS, or the --n_envs=<N> launch argument when present.
 func _env_count() -> int:
@@ -67,10 +85,6 @@ func _map_seed() -> int:
 		if arg.begins_with("--map_seed="):
 			return arg.split("=")[1].to_int()
 	return -1
-
-## Footprint of one environment in meters (its GRID), for the layout stride.
-func environment_size() -> int:
-	return EnvScene.GRID
 
 func _setup_lighting() -> void:
 	var env := Environment.new()
@@ -89,17 +103,10 @@ func _setup_lighting() -> void:
 	add_child(sun)
 
 func _setup_player() -> void:
-	# Free-fly camera the player navigates with. It starts above the middle between the
-	# cubes of the first environment, moved back along the river: blue is on the left, red
-	# on the right, and the arrow keys move the cursor in the same directions as on screen.
-	var env: BridgeEnvironment = get_node("Env0")
-	var blue := Vector3(env.blue_cell)
-	var red := Vector3(env.red_cell)
-	var middle := (blue + red) / 2.0 + Vector3(0.5, 0.0, 0.5)
-	var distance := maxf(12.0, blue.distance_to(red))    # keeps both cubes in view
+	# Free-fly camera the player navigates with. It starts at the first environment.
+	var env: GameEnvironment = get_node("Env0")
 	var cam := Camera3D.new()
 	cam.set_script(load("res://shared/fly_camera.gd"))
 	add_child(cam)
-	cam.position = middle + Vector3(0.0, 0.8, 0.6) * distance
-	cam.look_at(middle, Vector3.UP)
+	cam.transform = env.transform * env.camera_view()
 	cam.current = true

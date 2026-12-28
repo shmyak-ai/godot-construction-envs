@@ -1,4 +1,4 @@
-extends Node3D
+extends "res://shared/game_environment.gd"
 class_name BridgeEnvironment
 ## A single self-contained RL environment: one voxel terrain with a river, two anchor
 ## cubes on its banks, a BuildSystem and an RLAgent. Instanced N times by main.gd
@@ -19,12 +19,6 @@ const BANK_HEIGHT := VALLEY_STACK    # leaves 1 m of ground below the river
 
 const Board := preload("res://games/bridge/board.gd")
 
-# Which environment this is in the layout. Only env 0 draws the HUD, so N
-# environments don't stack N overlapping HUDs on screen.
-var env_index := 0
-
-## Seed of every map of this environment, or -1 for a new random map each time.
-var fixed_map_seed := -1
 ## Seed of the current map. The same seed gives the same terrain and cube positions.
 var map_seed := 0
 
@@ -78,6 +72,19 @@ func setup() -> void:
 		hud.bs = _build_system
 		hud.world = self
 		add_child(hud)
+
+func size() -> int:
+	return GRID
+
+## Above the middle between the cubes, moved back along the river: blue is on the left, red
+## on the right, and the arrow keys move the cursor in the same directions as on screen.
+func camera_view() -> Transform3D:
+	var blue := Vector3(blue_cell)
+	var red := Vector3(red_cell)
+	var middle := (blue + red) / 2.0 + Vector3(0.5, 0.0, 0.5)
+	var distance := maxf(12.0, blue.distance_to(red))    # keeps both cubes in view
+	var from := middle + Vector3(0.0, 0.8, 0.6) * distance
+	return Transform3D(Basis(), from).looking_at(middle, Vector3.UP)
 
 ## (Re)build the terrain and place the cubes. Called on start and on every
 ## episode reset, so each episode trains on a fresh river and cube positions.

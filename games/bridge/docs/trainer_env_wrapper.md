@@ -41,7 +41,8 @@ the Bridge process connects out to it. Launch the exported binary
 | Argument | Read by | Meaning |
 |---|---|---|
 | `--port=<P>` | `sync.gd` | Port to connect back to (default `11008`). One per process. |
-| `--n_envs=<N>` | `main.gd` | In-process environment count (Bridge-specific). |
+| `--game=<name>` | `main.gd` | The game to run (default `bridge`). |
+| `--n_envs=<N>` | `main.gd` | In-process environment count (specific to this project). |
 | `--speedup=<S>` | `sync.gd` | Multiplies physics tick rate + time scale (faster collection). |
 | `--action_repeat=<R>` | `sync.gd` | Apply each action for R physics frames (default 1 in Bridge). |
 | `--env_seed=<seed>` | `sync.gd` | RNG seed for terrain / cube placement. |
