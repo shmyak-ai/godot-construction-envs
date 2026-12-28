@@ -1,24 +1,10 @@
 # godot-construction-envs
 
-3D construction games, made in Godot 4.8, that serve as environments for AI agents. Each game has its
-own folder in `games/`, and the launch argument `--game=<name>` selects one:
+3D construction games, made in Godot 4.8, that serve as environments for AI and reinforcement learning (RL) agents. 
+Each game has its own folder in `games/`, and the launch argument `--game=<name>` selects one:
 
-- `bridge` (default): the main game. Except for the next section, this document describes it.
-- `tower`: a small test game for the keyboard only.
-
-## Tower
-
-Build a tower 13 m high on a 5 × 5 m platform. The game gives cubes, beams and slabs in a random
-order and shows the next one. You choose where each block goes and how it is turned. You win when the
-tower reaches the target height and stands still for 10 seconds. You lose when a block falls or all
-30 blocks are used up.
-
-```bash
-godot --path . -- --game=tower                      # on this machine
-scripts/play_remote.sh <ssh-host> --game=tower      # from your own computer, over SSH
-```
-
-The screen shows the controls. The rules are in `games/tower/build_system.gd`.
+- `bridge` (default): the main game. Except for the last section, this document describes it.
+- [`tower`](#tower): a small test game for the keyboard only.
 
 ## Bridge
 
@@ -213,3 +199,17 @@ same map. The seed brings back the map, not the moves.
 The game scripts are in `games/bridge/`, and what every game can use is in `shared/`.
 `games/bridge/docs/extending.md` shows how the scripts fit together and how to add blocks,
 actions, rewards and rules.
+
+## Tower
+
+Build a tower 13 m high on a 5 × 5 m platform. The game gives cubes, beams and slabs in a random
+order and shows the next one. You choose where each block goes and how it is turned. You win when the
+tower reaches the target height and stands still for 10 seconds. You lose when a block falls or all
+30 blocks are used up.
+
+```bash
+godot --path . -- --game=tower                      # on this machine
+scripts/play_remote.sh <ssh-host> --game=tower      # from your own computer, over SSH
+```
+
+The screen shows the controls. The rules are in `games/tower/build_system.gd`.
