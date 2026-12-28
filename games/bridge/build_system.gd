@@ -8,13 +8,13 @@ extends Node3D
 ## The cursor, the selected type, the placed blocks or the state has changed.
 signal changed
 
-const Board := preload("res://src/building/board.gd")
-const BlockSpec := preload("res://src/building/block_spec.gd")
+const Board := preload("res://games/bridge/board.gd")
+const BlockSpec := preload("res://games/bridge/block_spec.gd")
 
 ## The block types a player can choose, in the order that toggle_type() cycles.
 const BLOCKS: Array[BlockSpec] = [
-	preload("res://src/building/blocks/plate.tres"),
-	preload("res://src/building/blocks/support.tres"),
+	preload("res://games/bridge/blocks/plate.tres"),
+	preload("res://games/bridge/blocks/support.tres"),
 ]
 
 # --- Set by environment.gd before this node enters the tree ---

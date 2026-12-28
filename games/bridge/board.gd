@@ -7,7 +7,7 @@ extends RefCounted
 ## in meters. In a spot, y is the bottom of a block in levels of 0.1 m, so that thin
 ## and tall blocks can stand on each other without a gap.
 
-const BlockSpec := preload("res://src/building/block_spec.gd")
+const BlockSpec := preload("res://games/bridge/block_spec.gd")
 
 ## A cube is as tall as a support with a plate on it. So its top reaches this far,
 ## in meters, into the cell above, level with the top of a plate in that layer.

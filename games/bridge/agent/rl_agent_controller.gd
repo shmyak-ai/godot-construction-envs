@@ -9,7 +9,7 @@ extends AIController3D
 ## Reward: +1 whenever the blue<->red connecting distance reaches a new minimum
 ## else 0 (see Board.compute_gap).
 
-const ObservationEncoder := preload("res://src/agent/observation_encoder.gd")
+const ObservationEncoder := preload("res://games/bridge/agent/observation_encoder.gd")
 
 var bs: Node      # BuildSystem
 var world: Node   # BridgeEnvironment (owns this env's world generation / reset)

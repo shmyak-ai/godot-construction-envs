@@ -1,11 +1,11 @@
 extends SceneTree
 ## Tests of the grid rules. Exits with code 1 if a check fails.
 ##
-## godot --headless --path . --script res://tests/test_board.gd
+## godot --headless --path . --script res://games/bridge/tests/test_board.gd
 
-const Board := preload("res://src/building/board.gd")
-const PLATE := preload("res://src/building/blocks/plate.tres")
-const SUPPORT := preload("res://src/building/blocks/support.tres")
+const Board := preload("res://games/bridge/board.gd")
+const PLATE := preload("res://games/bridge/blocks/plate.tres")
+const SUPPORT := preload("res://games/bridge/blocks/support.tres")
 
 var _checks := 0
 var _failures := 0

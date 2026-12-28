@@ -69,7 +69,7 @@ are printed once. Layer 60 is the deck: a plate there is level with the tops of 
 `p` any other plate, `s` support
 
 The grid shows where blocks were placed. Only the vector shows whether they moved. Section 5 of
-`docs/trainer_env_wrapper.md` explains each value of the vector.
+`games/bridge/docs/trainer_env_wrapper.md` explains each value of the vector.
 
 ## Steps
 

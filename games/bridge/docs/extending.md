@@ -1,20 +1,20 @@
 # Adding new parts to the game
 
-This guide says which files to change for each kind of addition. Paths are relative to `src/`
-unless they start with `tests/` or `docs/`.
+This guide says which files to change for each kind of addition. Paths are relative to
+`games/bridge/` unless they start with `tools/`.
 
 ## How the parts fit together
 
 ```
-   keyboard ─► player/human_input.gd ──┐             ┌──► player/hud.gd (text on screen)
+   keyboard ─► human_input.gd ─────────┐             ┌──► hud.gd (text on screen)
                                        ▼             │ signal `changed`
-   trainer ─► agent/rl_agent_ ──► building/build_system.gd ──► physics bodies
+   trainer ─► agent/rl_agent_ ──────► build_system.gd ─────► physics bodies
               controller.gd            │ owns
                   │                    ▼
-                  │              building/board.gd ◄── world/environment.gd (terrain, cubes)
+                  │              board.gd ◄── environment.gd (terrain, cubes)
                   │                    │ stores blocks described by
                   │                    ▼
-                  │              building/block_spec.gd + building/blocks/*.tres
+                  │              block_spec.gd + blocks/*.tres
                   ▼
    trainer ◄─ agent/observation_encoder.gd (reads the board)
 ```
@@ -28,11 +28,11 @@ unless they start with `tests/` or `docs/`.
 
 | I want to add | Files to change | Test | Trained agents |
 |---|---|---|---|
-| [a block type](#a-block-type) | new `building/blocks/*.tres`, `BLOCKS` in `building/build_system.gd` | `tests/test_board.gd` if it `connects` | retrain |
+| [a block type](#a-block-type) | new `blocks/*.tres`, `BLOCKS` in `build_system.gd` | `tests/test_board.gd` if it `connects` | retrain |
 | [an observation value](#an-observation-value) | `agent/observation_encoder.gd` | `tests/test_observation_encoder.gd` | retrain, new input shape |
-| [an action](#an-action) | `agent/rl_agent_controller.gd`, `player/human_input.gd` | `tests/test_player.gd` | retrain, new output size |
+| [an action](#an-action) | `agent/rl_agent_controller.gd`, `human_input.gd` | `tests/test_player.gd` | retrain, new output size |
 | [a reward term](#a-reward-term) | `agent/rl_agent_controller.gd` | a new check that drives the agent as `tests/test_episode_end.gd` does | retrain |
-| [a game rule](#a-game-rule) | `building/board.gd` or `building/build_system.gd` | `tests/test_board.gd` | retrain |
+| [a game rule](#a-game-rule) | `board.gd` or `build_system.gd` | `tests/test_board.gd` | retrain |
 
 After any of these:
 
@@ -45,8 +45,8 @@ After any of these:
 
 Example: a half pillar, 0.5 m high.
 
-1. Copy `building/blocks/support.tres` to `building/blocks/half_pillar.tres` and change the
-   values. `building/block_spec.gd` explains each field.
+1. Copy `blocks/support.tres` to `blocks/half_pillar.tres` and change the
+   values. `block_spec.gd` explains each field.
 
    ```
    display_name = "HALF PILLAR"
@@ -56,7 +56,7 @@ Example: a half pillar, 0.5 m high.
    obs_code = 7
    ```
 
-2. Add it to the end of `BLOCKS` in `building/build_system.gd`.
+2. Add it to the end of `BLOCKS` in `build_system.gd`.
 
 The size, color, placement, HUD text and observation follow from the file. Two limits:
 
@@ -103,8 +103,8 @@ Example: action 6 moves the cursor diagonally.
    6: bs.move_cursor(Vector3i(1, 0, 1))
    ```
 
-2. Add a key for it in `player/human_input.gd`, and name the key in the controls text of
-   `player/hud.gd`:
+2. Add a key for it in `human_input.gd`, and name the key in the controls text of
+   `hud.gd`:
 
    ```gdscript
    KEY_PAGEDOWN: bs.move_cursor(Vector3i(1, 0, 1))
@@ -113,7 +113,7 @@ Example: action 6 moves the cursor diagonally.
 3. Check the key in `tests/test_player.gd`, and add the action to the table in
    `docs/trainer_env_wrapper.md`.
 
-If the action does something new, write a method for it in `building/build_system.gd` and call
+If the action does something new, write a method for it in `build_system.gd` and call
 that method from both places. End the method with `changed.emit()`, so that the HUD updates.
 
 ## A reward term
@@ -145,22 +145,22 @@ after that would describe the new world. Always change `reward` with `+=` or `-=
 Decide first where the rule belongs:
 
 - **It can be decided from grid cells** (what is filled, how many blocks, what touches what):
-  `building/board.gd`, with a check in `tests/test_board.gd`.
+  `board.gd`, with a check in `tests/test_board.gd`.
 - **It needs positions or speeds of the physics bodies** (falling, leaning, shaking):
-  `_physics_process()` in `building/build_system.gd`.
+  `_physics_process()` in `build_system.gd`.
 
 Example: the game is lost when no blocks are left and the cubes are not linked. The number of
 blocks is known to the board, so the count is in `Board`. Whether the last block has settled needs
 the speeds, so `BuildSystem` ends the game in `_physics_process()`:
 
 ```gdscript
-# building/board.gd
+# board.gd
 const MAX_BLOCKS := 130
 
 func blocks_left() -> int:
 	return MAX_BLOCKS - blocks.size()
 
-# building/build_system.gd, in _physics_process()
+# build_system.gd, in _physics_process()
 if board.blocks_left() == 0 and not board.is_linked() and _settle_timer >= SETTLE_TIME:
 	_set_state(GameState.OUT_OF_BLOCKS)
 ```
@@ -168,5 +168,5 @@ if board.blocks_left() == 0 and not board.is_linked() and _settle_timer >= SETTL
 The keyboard and the agent both play through `BuildSystem`, so the rule holds for both.
 
 A rule that ends the game in a new way also needs a value in `GameState`, a text in
-`player/hud.gd`, a method like `is_collapsed()`, and a name in the `state` line of
+`hud.gd`, a method like `is_collapsed()`, and a name in the `state` line of
 `tools/live/play.gd`. The agent and the keyboard ask only `is_over()`.

@@ -1,13 +1,13 @@
 extends SceneTree
 ## Tests of the observation grid and vector. Exits with code 1 if a check fails.
 ##
-## godot --headless --path . --script res://tests/test_observation_encoder.gd
+## godot --headless --path . --script res://games/bridge/tests/test_observation_encoder.gd
 
-const Board := preload("res://src/building/board.gd")
-const ObservationEncoder := preload("res://src/agent/observation_encoder.gd")
-const BridgeEnv := preload("res://src/world/environment.gd")
-const PLATE := preload("res://src/building/blocks/plate.tres")
-const SUPPORT := preload("res://src/building/blocks/support.tres")
+const Board := preload("res://games/bridge/board.gd")
+const ObservationEncoder := preload("res://games/bridge/agent/observation_encoder.gd")
+const BridgeEnv := preload("res://games/bridge/environment.gd")
+const PLATE := preload("res://games/bridge/blocks/plate.tres")
+const SUPPORT := preload("res://games/bridge/blocks/support.tres")
 
 const SIZE := ObservationEncoder.SIZE
 

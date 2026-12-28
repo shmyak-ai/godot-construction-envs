@@ -8,7 +8,7 @@ mirrors) to validate the two parallelism axes the project now supports:
   1. In-process vectorization
        One Godot process hosts N environments (N agents in the "AGENT" group).
        `env.num_envs == N`. Pass `--n_envs N`; the value is forwarded to the
-       launched binary as `--n_envs=N` (voxel_terrain.gd reads it).
+       launched binary as `--n_envs=N` (main.gd reads it).
 
   2. Parallel collectors
        Several `GodotEnv` instances, each launching its own headless binary on

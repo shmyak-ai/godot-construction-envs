@@ -19,7 +19,7 @@ const ENV_GAP := 4        # meters of empty space between adjacent environments
 
 # Preloaded by path (not via the global class_name) so it resolves regardless of
 # the editor's global-class registration state.
-const EnvScene := preload("res://src/world/environment.gd")
+const EnvScene := preload("res://games/bridge/environment.gd")
 
 func _ready() -> void:
 	_setup_lighting()
@@ -98,7 +98,7 @@ func _setup_player() -> void:
 	var middle := (blue + red) / 2.0 + Vector3(0.5, 0.0, 0.5)
 	var distance := maxf(12.0, blue.distance_to(red))    # keeps both cubes in view
 	var cam := Camera3D.new()
-	cam.set_script(load("res://src/player/fly_camera.gd"))
+	cam.set_script(load("res://shared/fly_camera.gd"))
 	add_child(cam)
 	cam.position = middle + Vector3(0.0, 0.8, 0.6) * distance
 	cam.look_at(middle, Vector3.UP)

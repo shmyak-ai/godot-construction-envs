@@ -1,7 +1,7 @@
 extends Node3D
 class_name BridgeEnvironment
 ## A single self-contained RL environment: one voxel terrain with a river, two anchor
-## cubes on its banks, a BuildSystem and an RLAgent. Instanced N times by voxel_terrain.gd
+## cubes on its banks, a BuildSystem and an RLAgent. Instanced N times by main.gd
 ## (each at its own X/Z world offset) so one Godot process hosts a vector of
 ## independent environments. All child nodes are built relative to this node, so
 ## the offset set on its `position` carries through to terrain, cubes and placed
@@ -17,7 +17,7 @@ const VALLEY_STACK := 6
 const EDGE_STACK := 2
 const BANK_HEIGHT := VALLEY_STACK    # leaves 1 m of ground below the river
 
-const Board := preload("res://src/building/board.gd")
+const Board := preload("res://games/bridge/board.gd")
 
 # Which environment this is in the layout. Only env 0 draws the HUD, so N
 # environments don't stack N overlapping HUDs on screen.
@@ -55,25 +55,25 @@ func setup() -> void:
 	# data it needs before it enters the tree (so its _ready sees it).
 	_build_system = Node3D.new()
 	_build_system.name = "BuildSystem"
-	_build_system.set_script(load("res://src/building/build_system.gd"))
+	_build_system.set_script(load("res://games/bridge/build_system.gd"))
 	_build_system.board.set_world(_heights, blue_cell, red_cell)
 	add_child(_build_system)
 
 	# RL agent (extends AIController3D). Wire its world refs before it enters the
 	# tree, then it adds itself to the "AGENT" group in _ready.
-	_controller = load("res://src/agent/rl_agent_controller.gd").new()
+	_controller = load("res://games/bridge/agent/rl_agent_controller.gd").new()
 	_controller.name = "RLAgent"
 	_controller.bs = _build_system
 	_controller.world = self
 	_build_system.add_child(_controller)
 
-	var human_input: Node = load("res://src/player/human_input.gd").new()
+	var human_input: Node = load("res://games/bridge/human_input.gd").new()
 	human_input.name = "HumanInput"
 	human_input.bs = _build_system
 	add_child(human_input)
 
 	if env_index == 0:
-		var hud: CanvasLayer = load("res://src/player/hud.gd").new()
+		var hud: CanvasLayer = load("res://games/bridge/hud.gd").new()
 		hud.name = "HUD"
 		hud.bs = _build_system
 		hud.world = self

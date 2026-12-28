@@ -2,10 +2,10 @@ extends SceneTree
 ## Tests of what happens when a game ends, for the trainer and for a human
 ## player. Exits with code 1 if a check fails.
 ##
-## godot --headless --path . --script res://tests/test_episode_end.gd
+## godot --headless --path . --script res://games/bridge/tests/test_episode_end.gd
 
-const EnvScript := preload("res://src/world/environment.gd")
-const BuildSystem := preload("res://src/building/build_system.gd")
+const EnvScript := preload("res://games/bridge/environment.gd")
+const BuildSystem := preload("res://games/bridge/build_system.gd")
 
 var _checks := 0
 var _failures := 0

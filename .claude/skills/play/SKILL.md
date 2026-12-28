@@ -5,4 +5,4 @@ description: Claude plays one live game of Bridge while the user watches it in a
 
 # Play a live game
 
-Read `docs/ai_agent_play.md` in the project root in full, then follow it to play one game.
+Read `games/bridge/docs/ai_agent_play.md` in the project root in full, then follow it to play one game.

@@ -2,11 +2,11 @@ extends RefCounted
 ## Turns the board into the RL observation: a 3D uint8 grid with the type of what fills
 ## each cell, and a small vector with what the grid can't hold. A cell is 1 m wide and
 ## 0.1 m high, as high as a plate. The layers are counted from the deck, the level of the
-## cube tops, so the deck is always the same layer. docs/trainer_env_wrapper.md
+## cube tops, so the deck is always the same layer. games/bridge/docs/trainer_env_wrapper.md
 ## describes both parts for the trainer; keep it in step.
 
-const Board := preload("res://src/building/board.gd")
-const BlockSpec := preload("res://src/building/block_spec.gd")
+const Board := preload("res://games/bridge/board.gd")
+const BlockSpec := preload("res://games/bridge/block_spec.gd")
 
 const SIZE := 25               # columns per side, equal to BridgeEnvironment.GRID
 const LAYERS := 65

@@ -20,7 +20,7 @@ A single Bridge process hosts `N` agents (`AIController3D` nodes), each in its o
 self-contained world. The `Sync` node discovers all of them and treats them as a
 **vector**: it sends observations / rewards / dones as **arrays of length N**.
 
-- `N` comes from `voxel_terrain.gd::NUM_ENVS` (default 4) or the `--n_envs=<N>`
+- `N` comes from `main.gd::NUM_ENVS` (default 4) or the `--n_envs=<N>`
   launch argument. The handshake reports it as `n_agents`.
 - For more throughput, launch **K processes** (one per collector thread / Ray
   actor), each on its own TCP port. **Total environments = K × N.**
@@ -41,11 +41,11 @@ the Bridge process connects out to it. Launch the exported binary
 | Argument | Read by | Meaning |
 |---|---|---|
 | `--port=<P>` | `sync.gd` | Port to connect back to (default `11008`). One per process. |
-| `--n_envs=<N>` | `voxel_terrain.gd` | In-process environment count (Bridge-specific). |
+| `--n_envs=<N>` | `main.gd` | In-process environment count (Bridge-specific). |
 | `--speedup=<S>` | `sync.gd` | Multiplies physics tick rate + time scale (faster collection). |
 | `--action_repeat=<R>` | `sync.gd` | Apply each action for R physics frames (default 1 in Bridge). |
 | `--env_seed=<seed>` | `sync.gd` | RNG seed for terrain / cube placement. |
-| `--map_seed=<seed>` | `voxel_terrain.gd` | The same map in every environment and episode. Leave it out for training. |
+| `--map_seed=<seed>` | `main.gd` | The same map in every environment and episode. Leave it out for training. |
 | `--headless` | engine | Run with no window. |
 | `--disable-render-loop` | engine | Skip rendering (training). |
 
@@ -57,7 +57,7 @@ build/bridge.x86_64 --headless --disable-render-loop \
 ```
 
 `GodotEnv` builds this command for you; any unknown `kwarg` you pass is forwarded
-as `--key=value`, which is how `n_envs=8` reaches `voxel_terrain.gd`.
+as `--key=value`, which is how `n_envs=8` reaches `main.gd`.
 
 ---
 

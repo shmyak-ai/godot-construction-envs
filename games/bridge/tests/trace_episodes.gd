@@ -4,9 +4,9 @@ extends SceneTree
 ## behaviour unchanged leaves the hash unchanged. The hash can differ between
 ## machines, so compare two runs from the same one.
 ##
-## godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd
+## godot --headless --fixed-fps 60 --path . --script res://games/bridge/tests/trace_episodes.gd
 
-const EnvScript := preload("res://src/world/environment.gd")
+const EnvScript := preload("res://games/bridge/environment.gd")
 const EPISODES := 60
 const MAX_STEPS := 1000    # per episode, before it is cut off
 

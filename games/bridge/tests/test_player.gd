@@ -2,10 +2,10 @@ extends SceneTree
 ## Tests of what a human player uses: the keyboard and the HUD. Exits with code 1
 ## if a check fails.
 ##
-## godot --headless --path . --script res://tests/test_player.gd
+## godot --headless --path . --script res://games/bridge/tests/test_player.gd
 
-const EnvScript := preload("res://src/world/environment.gd")
-const BuildSystem := preload("res://src/building/build_system.gd")
+const EnvScript := preload("res://games/bridge/environment.gd")
+const BuildSystem := preload("res://games/bridge/build_system.gd")
 
 var _checks := 0
 var _failures := 0

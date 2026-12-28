@@ -60,7 +60,7 @@ commands and read and write files can play. No trainer and no exported binary ar
 
 Open your agent in the project root and ask it:
 
-> Read `docs/ai_agent_play.md` and play a game.
+> Read `games/bridge/docs/ai_agent_play.md` and play a game.
 
 That file has everything the agent needs: the rules, the moves and the steps to start and play a
 game.
@@ -108,15 +108,15 @@ terrain, cubes and agent), so one process is already a vectorized environment of
 
 - Observation: a `65 × 25 × 25` uint8 grid of cell types (`grid_2d`) and 9 floats (`vector`).
 - Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
-- Protocol and episode ends: `docs/trainer_env_wrapper.md`. Reward: `src/agent/rl_agent_controller.gd`.
+- Protocol and episode ends: `games/bridge/docs/trainer_env_wrapper.md`. Reward: `games/bridge/agent/rl_agent_controller.gd`.
 
 ### Running in the editor
 
-Start your trainer, then open the project in Godot 4.8 and run the main scene (`voxel_terrain.tscn`).
+Start your trainer, then open the project in Godot 4.8 and run the main scene (`main.tscn`).
 By default the game connects to a trainer on port `11008`. With no trainer listening it falls back
 to human controls.
 
-The number of environments in the process is `NUM_ENVS` in `src/voxel_terrain.gd` (default 4),
+The number of environments in the process is `NUM_ENVS` in `shared/main.gd` (default 4),
 overridable at launch with `--n_envs=<N>`.
 
 ### Building the binary for a trainer
@@ -159,7 +159,7 @@ so total envs = `collectors × N`. `train/collect_smoke.py` is a small reference
 harness.
 
 To **implement an environment wrapper** for the trainer (one that drives several
-Bridge environments / collectors), follow `docs/trainer_env_wrapper.md`.
+Bridge environments / collectors), follow `games/bridge/docs/trainer_env_wrapper.md`.
 
 ---
 
@@ -179,8 +179,8 @@ same six actions. The differences are:
 
 ## Playing it yourself
 
-Set the `CONTROL_MODE` variable at the top of `src/voxel_terrain.gd` to `Sync.ControlModes.HUMAN` and
-run the main scene (`voxel_terrain.tscn`) in Godot. This starts a **single** environment, and the
+Set the `CONTROL_MODE` variable at the top of `shared/main.gd` to `Sync.ControlModes.HUMAN` and
+run the main scene (`main.tscn`) in Godot. This starts a **single** environment, and the
 screen shows the controls. Set the variable back to `Sync.ControlModes.TRAINING` to use a trainer.
 
 The screen also shows the seed of the current map. To play that map again, launch the game with
@@ -189,5 +189,6 @@ same map. The seed brings back the map, not the moves.
 
 ## Changing the game
 
-The game scripts are in `src/`. `docs/extending.md` shows how they fit together and how to add
-blocks, actions, rewards and rules.
+The game scripts are in `games/bridge/`, and what every game can use is in `shared/`.
+`games/bridge/docs/extending.md` shows how the scripts fit together and how to add blocks,
+actions, rewards and rules.

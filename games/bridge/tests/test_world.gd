@@ -2,12 +2,12 @@ extends SceneTree
 ## Tests of the generated terrain and cube positions. Exits with code 1 if a check
 ## fails.
 ##
-## godot --headless --path . --script res://tests/test_world.gd
+## godot --headless --path . --script res://games/bridge/tests/test_world.gd
 
-const BridgeEnv := preload("res://src/world/environment.gd")
-const Board := preload("res://src/building/board.gd")
-const PLATE := preload("res://src/building/blocks/plate.tres")
-const SUPPORT := preload("res://src/building/blocks/support.tres")
+const BridgeEnv := preload("res://games/bridge/environment.gd")
+const Board := preload("res://games/bridge/board.gd")
+const PLATE := preload("res://games/bridge/blocks/plate.tres")
+const SUPPORT := preload("res://games/bridge/blocks/support.tres")
 
 const WORLDS := 100
 

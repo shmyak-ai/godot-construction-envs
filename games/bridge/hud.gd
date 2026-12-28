@@ -2,7 +2,7 @@ extends CanvasLayer
 ## On-screen text for one environment: the selected block, the cursor, the blocks
 ## left, the state of the game, the seed of the map and the controls. Only reads the game.
 
-const BlockSpec := preload("res://src/building/block_spec.gd")
+const BlockSpec := preload("res://games/bridge/block_spec.gd")
 
 # Set before this node enters the tree.
 var bs: Node      # BuildSystem

@@ -20,7 +20,7 @@ esac
 SIZE=${1:-3840x2400}
 
 set_mode() {
-	sed -i "s/^var CONTROL_MODE := .*/var CONTROL_MODE := Sync.ControlModes.$1/" src/voxel_terrain.gd
+	sed -i "s/^var CONTROL_MODE := .*/var CONTROL_MODE := Sync.ControlModes.$1/" shared/main.gd
 }
 
 if (exec 3<>"/dev/tcp/localhost/$PORT") 2>/dev/null; then

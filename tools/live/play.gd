@@ -16,8 +16,8 @@ extends SceneTree
 ## A number repeats the move after it. g6,13 = go to column x 6, row z 13, in single
 ## cursor moves. Separate it from a number after it by a space.
 
-const MainScene := preload("res://voxel_terrain.tscn")
-const ObservationEncoder := preload("res://src/agent/observation_encoder.gd")
+const MainScene := preload("res://main.tscn")
+const ObservationEncoder := preload("res://games/bridge/agent/observation_encoder.gd")
 
 const ACTIONS := "lrudtp"      # position = action number of the agent
 const CELLS := ".#C+=ps"      # position = value of the cell in the grid

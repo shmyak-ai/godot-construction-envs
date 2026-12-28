@@ -10,10 +10,11 @@ reinforcement-learning environment, played by a human (keyboard) or by an agent 
 
 Where to read about the game itself:
 
-- Rules, map, actions, observation, episode ends: `docs/trainer_env_wrapper.md` (Sections 4 and 5).
-- How an AI agent plays a live game: `docs/ai_agent_play.md`.
+- Rules, map, actions, observation, episode ends: `games/bridge/docs/trainer_env_wrapper.md`
+  (Sections 4 and 5).
+- How an AI agent plays a live game: `games/bridge/docs/ai_agent_play.md`.
 - Setup of the addons, running, export for a trainer: `README.md`.
-- Exact rules and values: the doc comments and constants in `src/`.
+- Exact rules and values: the doc comments and constants in `games/bridge/`.
 
 Don't repeat game details in this file.
 
@@ -32,7 +33,7 @@ This repository builds the **environment** only. RL training lives in another pa
 Don't install `godot_rl`, start a trainer or test the TCP connection from here. Check
 changes with the tests below, which drive the RL interface (`set_action`, `get_obs`, reward,
 `done`) inside Godot. That interface is what the training package depends on: when a change
-alters it, update `docs/trainer_env_wrapper.md` and tell the user.
+alters it, update `games/bridge/docs/trainer_env_wrapper.md` and tell the user.
 
 ## IMPORTANT: never change the game without approval
 
@@ -49,9 +50,9 @@ because the game is too hard to win.
 
 ## Running
 
-- There is no build step. Run the main scene `voxel_terrain.tscn` in Godot, or use `project_run` of
+- There is no build step. Run the main scene `main.tscn` in Godot, or use `project_run` of
   the `godot-ai` MCP.
-- `voxel_terrain.gd::CONTROL_MODE` selects who plays: `TRAINING` (default) connects to a trainer
+- `main.gd::CONTROL_MODE` selects who plays: `TRAINING` (default) connects to a trainer
   over TCP, `HUMAN` starts a single environment for the keyboard.
 - Launch arguments: `--n_envs=<N>` sets the number of environments in the process (default
   `NUM_ENVS`), `--map_seed=<seed>` fixes the map.
@@ -63,24 +64,25 @@ The scene holds only one script. It builds everything else **in code at runtime*
 `addons/` is third-party.
 
 ```
-voxel_terrain.tscn         main scene, holds only the script below
-src/
-  voxel_terrain.gd         orchestrator: light, camera, N environments, one Sync node
-  world/
-    environment.gd         one environment: terrain, cubes and its own nodes below
-  building/
-    board.gd               grid state and rules that need no physics (no nodes)
-    block_spec.gd          fields of a block type; the types are blocks/*.tres
-    build_system.gd        cursor, placement, physics bodies, win and loss
+main.tscn                  main scene, holds only the script below
+shared/                    what every game uses
+  main.gd                  orchestrator: light, camera, N environments, one Sync node
+  fly_camera.gd            camera of a human player
+games/bridge/              one folder per game; this is the only one so far
+  environment.gd           one environment: terrain, cubes and its own nodes below
+  board.gd                 grid state and rules that need no physics (no nodes)
+  block_spec.gd            fields of a block type; the types are blocks/*.tres
+  build_system.gd          cursor, placement, physics bodies, win and loss
+  human_input.gd, hud.gd   keyboard and text on screen: what only a human uses
   agent/
     rl_agent_controller.gd actions, reward, episode end and reset
     observation_encoder.gd board to observation (static functions, only reads)
-  player/                  keyboard, HUD, camera: what only a human uses
-tests/                     run from the command line, not exported
+  docs/
+  tests/                   run from the command line, not exported
 tools/live/                lets an AI agent play a game while the user watches, not exported
 ```
 
-`docs/extending.md` has a diagram of how these parts call each other.
+`games/bridge/docs/extending.md` has a diagram of how these parts call each other.
 
 What is easy to break:
 
@@ -100,14 +102,14 @@ What is easy to break:
 
 ## Where new code goes
 
-`docs/extending.md` has a recipe for each kind of addition: block type, observation value,
-action, reward term and game rule. Read it before adding one, and keep it correct when the
+`games/bridge/docs/extending.md` has a recipe for each kind of addition: block type, observation
+value, action, reward term and game rule. Read it before adding one, and keep it correct when the
 design changes. The rules behind it:
 
-- Game scripts go in the folder of `src/` that matches their job. When you move one, move its
-  `.uid` file with it and update the `res://` paths that name it.
+- Scripts of one game go in its folder in `games/`. A game may use `shared/`, but no other game.
+  When you move a script, move its `.uid` file with it and update the `res://` paths that name it.
 - A rule that can be decided from grid cells alone belongs in `Board`, with a check in
-  `tests/test_board.gd`. A rule that needs positions or velocities of the physics bodies
+  `games/bridge/tests/test_board.gd`. A rule that needs positions or velocities of the physics bodies
   belongs in `BuildSystem`.
 - Describe differences between kinds of things as data, not as `if type == ...` branches
   repeated across functions. A branch that exists in one place is fine.
@@ -127,12 +129,12 @@ design changes. The rules behind it:
 ## Tests
 
 ```bash
-godot --headless --path . --script res://tests/test_board.gd                       # grid rules
-godot --headless --path . --script res://tests/test_observation_encoder.gd         # observation image
-godot --headless --path . --script res://tests/test_world.gd                       # terrain and cube positions
-godot --headless --path . --script res://tests/test_player.gd                      # keyboard and HUD
-godot --headless --path . --script res://tests/test_episode_end.gd                 # reporting of episode ends
-godot --headless --fixed-fps 60 --path . --script res://tests/trace_episodes.gd    # whole game
+godot --headless --path . --script res://games/bridge/tests/test_board.gd                       # grid rules
+godot --headless --path . --script res://games/bridge/tests/test_observation_encoder.gd         # observation image
+godot --headless --path . --script res://games/bridge/tests/test_world.gd                       # terrain and cube positions
+godot --headless --path . --script res://games/bridge/tests/test_player.gd                      # keyboard and HUD
+godot --headless --path . --script res://games/bridge/tests/test_episode_end.gd                 # reporting of episode ends
+godot --headless --fixed-fps 60 --path . --script res://games/bridge/tests/trace_episodes.gd    # whole game
 ```
 
 `trace_episodes.gd` plays seeded episodes and prints a hash of all observations, rewards and
