@@ -1,24 +1,19 @@
 # Bridge
 
-A Godot 4.8 reinforcement-learning environment. An agent must connect two cubes
-(blue and red) on the two banks of a procedurally generated river by placing
-physics blocks — flat **plates** and thin **supports** — to build a structure
-that links them and stays standing. Episodes end on a **win** (the cubes are
-connected by plates and the structure is at rest), a **collapse** (any placed
-block falls or topples), when all 130 blocks are placed and the cubes are not
-linked, or after 1000 steps when an agent plays.
+Bridge is a 3D bridge-building game, made in Godot 4.8, that serves as an environment for AI agents.
+The player must connect two cubes on opposite banks of a river by placing physics blocks: flat
+**plates** and thin **supports**. The bridge must link the cubes and stay standing. Each new map is
+procedurally generated.
 
-The game is driven either by a human (keyboard) or by an RL agent through the
-[`godot_rl_agents`](https://github.com/edbeeching/godot_rl_agents) addon. A single
-Godot process hosts **N independent environments** at once (each its own terrain,
-cubes and agent), so one process is already a vectorized environment of size N.
+The package has two main purposes:
 
-- Engine: Godot **4.8**, Forward Plus renderer, **Jolt Physics**.
-- Observation: a `65 × 25 × 25` uint8 grid of cell types (`grid_2d`) and 9 floats (`vector`).
-- Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
+| Purpose | Who plays | What it is for |
+|---|---|---|
+| [**1. AI agent play**](#part-1-ai-agent-play) | an AI agent based on a language model, such as a coding assistant | watch live how the agent plans and builds a bridge from the rules alone |
+| [**2. RL environment**](#part-2-rl-environment) | a reinforcement learning (RL) agent | train the agent over many games, with a reward |
 
-The game scripts are in `src/`. See `CLAUDE.md` for the code
-architecture and `docs/extending.md` for how to add blocks, actions, rewards and rules.
+Both play the same game with the same rules. You can also [play it yourself](#playing-it-yourself)
+with the keyboard.
 
 ## Installing the addons
 
@@ -28,7 +23,7 @@ The project does not work without them.
 | Addon | Version | Purpose |
 |---|---|---|
 | [`godot_rl_agents`](https://github.com/edbeeching/godot_rl_agents_plugin) | commit `998c357` | connects the game to a Python trainer |
-| [`godot_ai`](https://github.com/hi-godot/godot-ai) | 4.6.2 | lets an AI assistant control the Godot editor over MCP |
+| [`godot_ai`](https://github.com/hi-godot/godot-ai) | 4.6.2 | lets an AI assistant control the Godot editor over MCP during development; not used to play |
 
 From the project root:
 
@@ -54,57 +49,77 @@ assets and register the addon scripts; replace `godot` with the path to your God
 The first import prints an error about `addons/godot_rl_agents/icon.png`. It is harmless:
 the plugin loads before its icon has been imported.
 
-## Tool for checking the display
+---
 
-Claude Code uses [ImageMagick](https://imagemagick.org) to take screenshots of the virtual
-display (`scripts/play.sh`) and check that the game window looks right. The game itself
-does not need it. On Ubuntu:
+## Part 1: AI agent play
+
+An AI agent plays one game live while you watch it in a window. Any AI agent that can run shell
+commands and read and write files can play. No trainer and no exported binary are needed.
+
+### Starting a game
+
+Open your agent in the project root and ask it:
+
+> Read `.claude/skills/play/SKILL.md` and play a game.
+
+That file is plain text with everything the agent needs: the rules, the moves and the steps to
+start and play a game. Some agents load it as a skill, and then "play a game" is enough.
+
+### How it works
+
+The agent starts the game with `tools/live/play.gd`:
+
+```bash
+godot --path . --script res://tools/live/play.gd -- --moves_file=<file>
+```
+
+1. The script prints the current state of the game as text.
+2. The agent reads it and appends its next moves to the moves file.
+3. The game plays these moves in the window, and the script prints the new state.
+
+This repeats until the game ends. The script also prints the seed of the map. Add
+`--map_seed=<seed>` to play the same map again.
+
+### Watching over SSH
+
+If the agent runs on a remote machine, run this on your own computer before the game starts:
+
+```bash
+scripts/play_remote.sh <ssh-host> --watch
+```
+
+It opens a virtual display of the remote machine in a VNC viewer, and the game appears there.
+
+Optionally, install [ImageMagick](https://imagemagick.org) on the remote machine. The agent can then
+take screenshots of the virtual display to check that the game window looks right. On Ubuntu:
 
 ```bash
 sudo apt install --no-install-recommends imagemagick
 ```
 
-## Running in the editor
+---
 
-Open the project in Godot 4.8 and run the main scene (`voxel_terrain.tscn`). The
-run mode is the `CONTROL_MODE` variable at the top of `src/voxel_terrain.gd`:
+## Part 2: RL environment
 
-- `Sync.ControlModes.HUMAN` — play by hand (auto-runs a **single** environment).
-  Controls are shown in the on-screen HUD.
-- `Sync.ControlModes.TRAINING` (default) — connect to a Python trainer over TCP
-  (port `11008`). With no trainer listening it falls back to human controls.
+An RL agent plays through the [`godot_rl_agents`](https://github.com/edbeeching/godot_rl_agents)
+addon, which connects the game to a Python trainer over TCP. The trainer itself is not part of this
+repository. A single Godot process hosts **N independent environments** at once (each its own
+terrain, cubes and agent), so one process is already a vectorized environment of size N.
 
-The screen shows the seed of the current map. To play that map again, launch the game with
-`-- --map_seed=<seed>`, or use `scripts/play.sh --map_seed=<seed>`. **R** then restarts on the
-same map. The seed brings back the map, not the moves.
+- Observation: a `65 × 25 × 25` uint8 grid of cell types (`grid_2d`) and 9 floats (`vector`).
+- Action: one discrete head of size 6 (move cursor ±x/±z, toggle block, place).
+- Protocol and episode ends: `docs/trainer_env_wrapper.md`. Reward: `src/agent/rl_agent_controller.gd`.
 
-The in-process environment count is `NUM_ENVS` (default 4), overridable at launch
-with `--n_envs=<N>`.
+### Running in the editor
 
-## Letting an AI agent play
+Start your trainer, then open the project in Godot 4.8 and run the main scene (`voxel_terrain.tscn`).
+By default the game connects to a trainer on port `11008`. With no trainer listening it falls back
+to human controls.
 
-An AI agent such as Claude Code can also play the game live while you watch. In Claude Code, type
-`/play` or ask for a game. This starts the skill in `.claude/skills/play/SKILL.md`, which holds the
-rules, the moves and the steps. The game opens in a window on your desktop, or, if you work over
-SSH, on a virtual display that `scripts/play_remote.sh <ssh-host> --watch` shows on your own
-computer. The skill uses `tools/live/play.gd`, which reads moves from a file and prints the
-observation as text, so another AI agent can play in the same way.
+The number of environments in the process is `NUM_ENVS` in `src/voxel_terrain.gd` (default 4),
+overridable at launch with `--n_envs=<N>`.
 
-The AI agent gets the same observation as the RL agent, from the same code, and its moves become the
-same six actions. The differences are:
-
-| | RL agent | AI agent |
-|---|---|---|
-| Form of the observation | numbers: `grid_2d` and `vector` | the same values as text, with equal neighboring layers printed once and the vector rounded to 3 decimals |
-| When it gets one | after every step | at the start, about a second after each group of moves, and at the end of the game |
-| Steps left (`vector[7]`) | falls from 1 to 0 | always 1, because a live game has no step limit |
-| Result | reward, `done` and `info`, but not the last observation of an episode | a `state` line, such as `building` or `won`, and the last observation; no reward |
-| Rules of the game | not given, learned from the reward | described in the skill |
-| Shortcuts | none | go to a column, repeat a move, wait until a block can be placed |
-
-The script also prints the seed of the map, only so that the same map can be played again.
-
-## Building the binary for a trainer
+### Building the binary for a trainer
 
 A trainer that collects experience in parallel launches **exported binaries**
 (one per collector/process), so you need to export the game once.
@@ -136,7 +151,7 @@ A trainer that collects experience in parallel launches **exported binaries**
    GodotEnv(env_path="path/to/Bridge/build/bridge", port=11008, n_envs=8, show_window=False)
    ```
 
-## Training against it
+### Training against it
 
 Each collector launches one binary on its own port (`11008 + i`) and talks the
 `godot_rl` TCP protocol. A Bridge process exposes `n_agents == N` environments,
@@ -145,3 +160,34 @@ harness.
 
 To **implement an environment wrapper** for the trainer (one that drives several
 Bridge environments / collectors), follow `docs/trainer_env_wrapper.md`.
+
+---
+
+## How the two uses differ
+
+The AI agent gets the same observation as the RL agent, from the same code, and its moves become the
+same six actions. The differences are:
+
+| | RL agent | AI agent |
+|---|---|---|
+| Form of the observation | numbers: `grid_2d` and `vector` | the same values as text, with equal neighboring layers printed once and the vector rounded to 3 decimals |
+| When it gets one | after every step | at the start, about a second after each group of moves, and at the end of the game |
+| Steps left (`vector[7]`) | falls from 1 to 0 | always 1, because a live game has no step limit |
+| Result | reward, `done` and `info`, but not the last observation of an episode | a `state` line, such as `building` or `won`, and the last observation; no reward |
+| Rules of the game | not given, learned from the reward | described in the instructions |
+| Shortcuts | none | go to a column, repeat a move, wait until a block can be placed |
+
+## Playing it yourself
+
+Set the `CONTROL_MODE` variable at the top of `src/voxel_terrain.gd` to `Sync.ControlModes.HUMAN` and
+run the main scene (`voxel_terrain.tscn`) in Godot. This starts a **single** environment, and the
+screen shows the controls. Set the variable back to `Sync.ControlModes.TRAINING` to use a trainer.
+
+The screen also shows the seed of the current map. To play that map again, launch the game with
+`-- --map_seed=<seed>`, or use `scripts/play.sh --map_seed=<seed>`. **R** then restarts on the
+same map. The seed brings back the map, not the moves.
+
+## Changing the game
+
+The game scripts are in `src/`. `docs/extending.md` shows how they fit together and how to add
+blocks, actions, rewards and rules.
