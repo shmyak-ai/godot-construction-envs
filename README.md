@@ -60,10 +60,10 @@ commands and read and write files can play. No trainer and no exported binary ar
 
 Open your agent in the project root and ask it:
 
-> Read `.claude/skills/play/SKILL.md` and play a game.
+> Read `docs/ai_agent_play.md` and play a game.
 
-That file is plain text with everything the agent needs: the rules, the moves and the steps to
-start and play a game. Some agents load it as a skill, and then "play a game" is enough.
+That file has everything the agent needs: the rules, the moves and the steps to start and play a
+game.
 
 ### How it works
 

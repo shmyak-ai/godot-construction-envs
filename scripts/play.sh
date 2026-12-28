@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Play the game by keyboard on a virtual display that a VNC viewer can show.
 # Sets CONTROL_MODE to HUMAN for the session and to TRAINING when it ends.
-# With --watch it opens only the display, in which Claude Code starts and plays a game.
+# With --watch it opens only the display, in which an AI agent starts and plays a game.
 # --map_seed plays the map with that seed, which the game shows on screen, again.
 # Usage: scripts/play.sh [--watch | --map_seed=SEED] [WIDTHxHEIGHT]    (Ctrl+C to stop)
 set -euo pipefail

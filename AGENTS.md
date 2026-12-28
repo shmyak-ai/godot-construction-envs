@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents that work with code in this repository.
 
 ## What this is
 
@@ -11,6 +11,7 @@ reinforcement-learning environment, played by a human (keyboard) or by an agent 
 Where to read about the game itself:
 
 - Rules, map, actions, observation, episode ends: `docs/trainer_env_wrapper.md` (Sections 4 and 5).
+- How an AI agent plays a live game: `docs/ai_agent_play.md`.
 - Setup of the addons, running, export for a trainer: `README.md`.
 - Exact rules and values: the doc comments and constants in `src/`.
 
@@ -76,7 +77,7 @@ src/
     observation_encoder.gd board to observation (static functions, only reads)
   player/                  keyboard, HUD, camera: what only a human uses
 tests/                     run from the command line, not exported
-tools/live/                lets Claude play a game while the user watches, not exported
+tools/live/                lets an AI agent play a game while the user watches, not exported
 ```
 
 `docs/extending.md` has a diagram of how these parts call each other.

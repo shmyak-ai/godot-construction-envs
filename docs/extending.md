@@ -36,7 +36,7 @@ unless they start with `tests/` or `docs/`.
 
 After any of these:
 
-1. Run the tests listed in `CLAUDE.md`. The hash of `tests/trace_episodes.gd` is expected to
+1. Run the tests listed in `AGENTS.md`. The hash of `tests/trace_episodes.gd` is expected to
    change.
 2. If the actions, observation, reward, `done` or `info` changed, update
    `docs/trainer_env_wrapper.md`, because the training package relies on it.

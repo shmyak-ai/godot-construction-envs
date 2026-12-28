@@ -1,5 +1,5 @@
 extends SceneTree
-## Lets Claude Code play a game that the user watches in a window. Claude plays
+## Lets an AI agent play a game that the user watches in a window. It plays
 ## through the RL agent: it gets the agent's observation, printed as text, and its
 ## moves are the agent's actions. Print nothing else about the game here, so that
 ## both always know the same. The only exception is the seed of the map, which is
