@@ -18,6 +18,7 @@ const EDGE_STACK := 2
 const BANK_HEIGHT := VALLEY_STACK    # leaves 1 m of ground below the river
 
 const Board := preload("res://games/bridge/board.gd")
+const BoxBody := preload("res://shared/building/box_body.gd")
 
 ## Seed of the current map. The same seed gives the same terrain and cube positions.
 var map_seed := 0
@@ -195,25 +196,9 @@ func _choose_cube_cells() -> void:
 ## Add a fixed cube that stands on the bank and reaches into `cell`.
 func _add_cube(node_name: String, cell: Vector3i, color: Color) -> void:
 	var height := 1.0 + Board.CUBE_RISE
-	var cube := RigidBody3D.new()
+	var cube := BoxBody.make(Vector3(1.0, height, 1.0), color)
 	cube.name = node_name
 	cube.freeze = true  # fixed anchor: keeps collision but never moves
-
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(1.0, height, 1.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	cube.add_child(mi)
-
-	var shape := BoxShape3D.new()
-	shape.size = mesh.size
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	cube.add_child(cs)
-
 	cube.position = Vector3(cell.x + 0.5, BANK_HEIGHT + height / 2.0, cell.z + 0.5)
 	add_child(cube)
 	_cubes.append(cube)

@@ -5,9 +5,10 @@ This file provides guidance to AI coding agents that work with code in this repo
 ## What this is
 
 A Godot 4.8 project (Forward Plus renderer, Jolt Physics): construction games that are also
-reinforcement-learning environments, each in its own folder in `games/`. So far the only one is
-`bridge`, where the player builds a bridge. A game is played by a human
-(keyboard) or by an agent through the `godot_rl_agents` addon.
+reinforcement-learning environments, each in its own folder in `games/`. In `bridge`, the main game,
+the player builds a bridge. `tower` is a small test game. A game is played by a human
+(keyboard) or, only in `bridge` so far, by an agent through the `godot_rl_agents` addon.
+The rules of `tower` are in `games/tower/build_system.gd`.
 
 Where to read about Bridge:
 
@@ -70,7 +71,9 @@ shared/                    what every game uses
   main.gd                  orchestrator: light, camera, N environments, one Sync node, list of games
   game_environment.gd      base of each game's environment.gd: what main.gd needs from it
   fly_camera.gd            camera of a human player
-games/bridge/              one folder per game; this is the only one so far
+  building/box_body.gd     creates the physics bodies of blocks
+games/tower/               test game: environment.gd, build_system.gd (all rules), player.gd, tests/
+games/bridge/              the main game
   environment.gd           one environment: terrain, cubes and its own nodes below
   board.gd                 grid state and rules that need no physics (no nodes)
   block_spec.gd            fields of a block type; the types are blocks/*.tres
@@ -140,6 +143,7 @@ godot --headless --path . --script res://games/bridge/tests/test_world.gd       
 godot --headless --path . --script res://games/bridge/tests/test_player.gd                      # keyboard and HUD
 godot --headless --path . --script res://games/bridge/tests/test_episode_end.gd                 # reporting of episode ends
 godot --headless --fixed-fps 60 --path . --script res://games/bridge/tests/trace_episodes.gd    # whole game
+godot --headless --path . --script res://games/tower/tests/test_tower.gd                        # rules of the tower game
 ```
 
 `trace_episodes.gd` plays seeded episodes and prints a hash of all observations, rewards and

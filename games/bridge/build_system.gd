@@ -10,6 +10,7 @@ signal changed
 
 const Board := preload("res://games/bridge/board.gd")
 const BlockSpec := preload("res://games/bridge/block_spec.gd")
+const BoxBody := preload("res://shared/building/box_body.gd")
 
 ## The block types a player can choose, in the order that toggle_type() cycles.
 const BLOCKS: Array[BlockSpec] = [
@@ -53,25 +54,10 @@ func place() -> void:
 		return
 	var spec := BLOCKS[_current]
 
-	var body := RigidBody3D.new()
+	var body := BoxBody.make(spec.size, spec.color)
 	var phys := PhysicsMaterial.new()
 	phys.friction = 1.0
 	body.physics_material_override = phys
-
-	var mesh := BoxMesh.new()
-	mesh.size = spec.size
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = spec.color
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	body.add_child(mi)
-
-	var shape := BoxShape3D.new()
-	shape.size = spec.size
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	body.add_child(cs)
 
 	var spot := board.add_block(_cursor, spec)
 	var pos := _world_pos(spot, spec)

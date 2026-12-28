@@ -10,7 +10,7 @@ var env_index := 0
 ## Seed of every map of this environment, or -1 for a new random map each time.
 var fixed_map_seed := -1
 
-## Build the world and add the RL agent, the keyboard input and the HUD. main.gd calls this
+## Build the world and add the keyboard input, the HUD and, if the game has one, the RL agent. main.gd calls this
 ## once, after this node is in the tree at its layout offset.
 @abstract func setup() -> void
 

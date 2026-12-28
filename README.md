@@ -1,8 +1,26 @@
 # godot-construction-envs
 
 3D construction games, made in Godot 4.8, that serve as environments for AI agents. Each game has its
-own folder in `games/`, and the launch argument `--game=<name>` selects one. So far there is one game,
-`bridge`, and this document describes it.
+own folder in `games/`, and the launch argument `--game=<name>` selects one:
+
+- `bridge` (default): the main game. Except for the next section, this document describes it.
+- `tower`: a small test game for the keyboard only.
+
+## Tower
+
+Build a tower 13 m high on a 5 × 5 m platform. The game gives cubes, beams and slabs in a random
+order and shows the next one. You choose where each block goes and how it is turned. You win when the
+tower reaches the target height and stands still for 10 seconds. You lose when a block falls or all
+30 blocks are used up.
+
+```bash
+godot --path . -- --game=tower                      # on this machine
+scripts/play_remote.sh <ssh-host> --game=tower      # from your own computer, over SSH
+```
+
+The screen shows the controls. The rules are in `games/tower/build_system.gd`.
+
+## Bridge
 
 In **Bridge**, the player must connect two cubes on opposite banks of a river by placing physics
 blocks: flat **plates** and thin **supports**. The bridge must link the cubes and stay standing. Each

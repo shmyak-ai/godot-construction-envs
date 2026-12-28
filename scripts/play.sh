@@ -2,8 +2,9 @@
 # Play the game by keyboard on a virtual display that a VNC viewer can show.
 # Sets CONTROL_MODE to HUMAN for the session and to TRAINING when it ends.
 # With --watch it opens only the display, in which an AI agent starts and plays a game.
-# --map_seed plays the map with that seed, which the game shows on screen, again.
-# Usage: scripts/play.sh [--watch | --map_seed=SEED] [WIDTHxHEIGHT]    (Ctrl+C to stop)
+# --game selects the game. --map_seed plays the map with that seed, which the game shows on
+# screen, again.
+# Usage: scripts/play.sh [--watch | [--game=NAME] [--map_seed=SEED]] [WIDTHxHEIGHT]    (Ctrl+C to stop)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # A shell started by "ssh <host> <command>" may not have this directory in PATH.
@@ -12,11 +13,14 @@ PATH="$HOME/.local/bin:$PATH"
 DISPLAY_NUM=79
 PORT=5979
 WATCH=
-MAP_SEED=
-case "${1:-}" in
-	--watch) WATCH=1; shift ;;
-	--map_seed=*) MAP_SEED=$1; shift ;;
-esac
+GAME_ARGS=()
+while true; do
+	case "${1:-}" in
+		--watch) WATCH=1; shift ;;
+		--game=*|--map_seed=*) GAME_ARGS+=("$1"); shift ;;
+		*) break ;;
+	esac
+done
 SIZE=${1:-3840x2400}
 
 set_mode() {
@@ -49,5 +53,5 @@ if [ "$WATCH" ]; then
 	exit
 fi
 # In the background, so that the traps run at once instead of after the game exits.
-DISPLAY=":$DISPLAY_NUM" godot --path . --resolution "$SIZE" ${MAP_SEED:+-- "$MAP_SEED"} &
+DISPLAY=":$DISPLAY_NUM" godot --path . --resolution "$SIZE" -- "${GAME_ARGS[@]}" &
 wait $!

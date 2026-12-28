@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Run on your own computer: starts the game on the remote machine over SSH and
 # opens it in a VNC viewer. Closing the viewer stops the game.
-# Usage: play_remote.sh <ssh-host> [--watch | --map_seed=SEED] [WIDTHxHEIGHT]    (a Host name from ~/.ssh/config)
+# Usage: play_remote.sh <ssh-host> [--watch | [--game=NAME] [--map_seed=SEED]] [WIDTHxHEIGHT]    (a Host name from ~/.ssh/config)
 set -euo pipefail
 
-host=${1:?Usage: play_remote.sh <ssh-host> [--watch | --map_seed=SEED] [WIDTHxHEIGHT]}
+host=${1:?Usage: play_remote.sh <ssh-host> [--watch | [--game=NAME] [--map_seed=SEED]] [WIDTHxHEIGHT]}
 options=${*:2}    # for play.sh
 PORT=5979
 

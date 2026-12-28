@@ -24,6 +24,7 @@ const GameEnvironment := preload("res://shared/game_environment.gd")
 # the editor's global-class registration state.
 const GAMES: Dictionary[String, GDScript] = {
 	"bridge": preload("res://games/bridge/environment.gd"),
+	"tower": preload("res://games/tower/environment.gd"),
 }
 const DEFAULT_GAME := "bridge"
 
