@@ -85,7 +85,7 @@ func has_column(cell: Vector3i) -> bool:
 ## columns are side by side and they are at most MAX_RISE levels apart, at any height.
 ## Corners don't count. A cube counts as a plate level with its top.
 
-const MAX_RISE := 2
+const MAX_RISE := 1
 
 const SIDES: Array[Vector3i] = [
 	Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]

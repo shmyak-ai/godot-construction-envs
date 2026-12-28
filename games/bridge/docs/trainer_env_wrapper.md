@@ -154,10 +154,10 @@ Every action changes the state, except placing while the blocks are not stable o
 
 The bridge is complete when a chain of plates links the cubes. Only the uppermost
 plate of each column counts, even if supports stand on it. Two of them are linked when their columns are
-side by side and their heights differ by at most two layers (0.2 m), at any height. What counts is the
+side by side and their heights differ by at most one layer (0.1 m), at any height. What counts is the
 height where they were placed. A cube is linked to the uppermost plate of a column beside it if that
-plate is at most two layers lower or higher than the cube's top. So a bridge can rise and fall in steps
-of up to two layers, and one more plate on a finished bridge can break the link. Columns that touch only
+plate is at most one layer lower or higher than the cube's top. So a bridge can rise and fall in steps
+of one layer, and one more plate on a finished bridge can break the link. Columns that touch only
 at a corner don't link. To win, the structure must then stay still for 10 seconds. A block that moves more than 0.2 m from its place is a collapse.
 
 **Action encoding on the wire.** The `action` field is a list **per agent** of

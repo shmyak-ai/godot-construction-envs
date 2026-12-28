@@ -7,6 +7,8 @@ const Board := preload("res://games/bridge/board.gd")
 const PLATE := preload("res://games/bridge/blocks/plate.tres")
 const SUPPORT := preload("res://games/bridge/blocks/support.tres")
 
+const RISE := Board.MAX_RISE
+
 var _checks := 0
 var _failures := 0
 
@@ -45,6 +47,21 @@ func _make_board() -> Board:
 func _stack(b: Board, x: int, z: int, types: String) -> void:
 	for type in types:
 		b.add_block(Vector3i(x, 0, z), PLATE if type == "p" else SUPPORT)
+
+## Clear the board and stack blocks on the three columns between the cubes.
+func _stack_row(b: Board, first: String, middle: String, last: String) -> void:
+	b.clear_blocks()
+	_stack(b, 2, 1, first)
+	_stack(b, 3, 1, middle)
+	_stack(b, 4, 1, last)
+
+## A stack whose top plate is `levels` above the cube tops.
+func _raised(levels: int) -> String:
+	return "p".repeat(levels) + "sp"
+
+## A pile of plates whose top plate is `levels` below the cube tops.
+func _pile(levels: int) -> String:
+	return "p".repeat(Board.LEVELS_PER_METER + 1 - levels)
 
 func _test_landing() -> void:
 	var b := _make_board()
@@ -87,73 +104,44 @@ func _test_link() -> void:
 
 func _test_link_above_the_cubes() -> void:
 	var b := _make_board()
-	for x in [2, 3, 4]:
-		_stack(b, x, 1, "psp")
-	_check(b.is_linked(), true, "a bridge one plate higher")
+	_stack_row(b, _raised(RISE), _raised(RISE), _raised(RISE))
+	_check(b.is_linked(), true, "a bridge as high above the cubes as allowed")
 	_check(b.compute_gap(), 0, "no gap in a higher bridge")
-	b.clear_blocks()
-	_stack(b, 2, 1, "psp")
-	_stack(b, 3, 1, "pppsp")
-	_stack(b, 4, 1, "psp")
-	_check(b.is_linked(), true, "two plates up and down again")
-	b.clear_blocks()
-	_stack(b, 2, 1, "sp")
-	_stack(b, 3, 1, "pppsp")
-	_stack(b, 4, 1, "sp")
-	_check(b.is_linked(), false, "a step of three plates")
-	_check(b.compute_gap(), 2, "the plate three higher does not count")
-	b.clear_blocks()
-	for x in [2, 3, 4]:
-		_stack(b, x, 1, "pppsp")
-	_check(b.is_linked(), false, "a bridge three plates higher than the cubes")
+	_stack_row(b, _raised(RISE), _raised(2 * RISE), _raised(RISE))
+	_check(b.is_linked(), true, "up and down again in the largest steps")
+	_stack_row(b, _raised(0), _raised(RISE + 1), _raised(0))
+	_check(b.is_linked(), false, "a step that is too high")
+	_check(b.compute_gap(), 2, "the plate above it does not count")
+	_stack_row(b, _raised(RISE + 1), _raised(RISE + 1), _raised(RISE + 1))
+	_check(b.is_linked(), false, "a bridge too high above the cubes")
 	_check(b.compute_gap(), 4, "it touches neither cube")
-	b.clear_blocks()
-	for x in [2, 3]:
-		_stack(b, x, 1, "psp")
+	_stack_row(b, _raised(RISE), _raised(RISE), "")
 	_stack(b, 5, 1, "p")
 	_check(b.is_linked(), false, "a plate on the red cube does not replace the one beside it")
-	b.clear_blocks()
-	for x in [2, 3, 4]:
-		_stack(b, x, 1, "spp")
-	_check(b.is_linked(), true, "more plates on top of a flat bridge")
 
 func _test_link_below_the_cubes() -> void:
 	var b := _make_board()
-	for x in [2, 3, 4]:
-		_stack(b, x, 1, "ppppppppp")
-	_check(b.is_linked(), true, "a bridge two plates lower than the cubes")
+	_stack_row(b, _pile(RISE), _pile(RISE), _pile(RISE))
+	_check(b.is_linked(), true, "a bridge as far below the cubes as allowed")
 	_check(b.compute_gap(), 0, "no gap in a lower bridge")
-	b.clear_blocks()
-	for x in [2, 3, 4]:
-		_stack(b, x, 1, "pppppppp")
-	_check(b.is_linked(), false, "a bridge three plates lower than the cubes")
-	b.clear_blocks()
-	_stack(b, 2, 1, "ppppppppp")
-	_stack(b, 3, 1, "ppppppp")
-	_stack(b, 4, 1, "ppppppppp")
-	_check(b.is_linked(), true, "down in small steps and up again")
-	b.clear_blocks()
-	_stack(b, 2, 1, "ppppppppppp")
+	_stack_row(b, _pile(RISE + 1), _pile(RISE + 1), _pile(RISE + 1))
+	_check(b.is_linked(), false, "a bridge too far below the cubes")
+	_stack_row(b, _pile(RISE), _pile(2 * RISE), _pile(RISE))
+	_check(b.is_linked(), true, "down and up again in the largest steps")
+	_stack_row(b, _pile(0), _pile(RISE + 1), _pile(0))
+	_check(b.is_linked(), false, "a plate too far below its neighbors")
+	_check(b.compute_gap(), 2, "the plate below them does not count")
 	_stack(b, 3, 1, "p")
-	_stack(b, 4, 1, "ppppppppppp")
-	_check(b.is_linked(), false, "a plate on the ground is too far below its neighbors")
-	_check(b.compute_gap(), 2, "the plate on the ground does not count")
-	_stack(b, 3, 1, "pppppppppp")
-	_check(b.is_linked(), true, "piles of plates up to the cube tops")
+	_check(b.is_linked(), true, "one more plate closes the step")
 
 func _test_only_uppermost_plates_link() -> void:
 	var b := _make_board()
-	for x in [2, 3, 4]:
-		_stack(b, x, 1, "sp")
-	_stack(b, 3, 1, "pp")
-	_check(b.is_linked(), true, "the uppermost plate is two plates higher")
+	_stack_row(b, "sp", "sp" + "p".repeat(RISE), "sp")
+	_check(b.is_linked(), true, "the uppermost plate is as high as allowed")
 	_stack(b, 3, 1, "p")
 	_check(b.is_linked(), false, "a plate below the uppermost one does not link")
 	_check(b.compute_gap(), 2, "nor does it close the gap")
-	b.clear_blocks()
-	for x in [2, 3, 4]:
-		_stack(b, x, 1, "sp")
-	_stack(b, 3, 1, "s")
+	_stack_row(b, "sp", "sps", "sp")
 	_check(b.is_linked(), true, "a support on the uppermost plate changes nothing")
 	_stack(b, 3, 1, "p")
 	_check(b.is_linked(), false, "a plate on that support is the uppermost one")

@@ -35,8 +35,8 @@ block has stayed at or below 0.15 m/s for 0.25 s. The cursor and the block type 
 
 **Link.** A chain of plates must link the cubes. Only the uppermost plate of each column counts, even
 if supports stand on it. Two of them are linked when their columns are side by side and they are at most
-two layers apart in height, at any height. The tops of the cubes are in layer 60. A cube is linked to the
-uppermost plate of a column beside it if that plate is in layers 58 to 62. Corners don't link.
+one layer apart in height, at any height. The tops of the cubes are in layer 60. A cube is linked to the
+uppermost plate of a column beside it if that plate is in layers 59 to 61. Corners don't link.
 
 **End.**
 
