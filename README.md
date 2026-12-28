@@ -194,6 +194,9 @@ The screen also shows the seed of the current map. To play that map again, launc
 `-- --map_seed=<seed>`, or use `scripts/play.sh --map_seed=<seed>`. **R** then restarts on the
 same map. The seed brings back the map, not the moves.
 
+A plate is cyan while a chain of plates links it to a cube, and yellow otherwise. The AI and RL agents
+see the same in their observation, where linked plates have their own value.
+
 ## Changing the game
 
 The game scripts are in `games/bridge/`, and what every game can use is in `shared/`.

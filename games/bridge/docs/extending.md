@@ -58,7 +58,8 @@ Example: a half pillar, 0.5 m high.
 
 2. Add it to the end of `BLOCKS` in `build_system.gd`.
 
-The size, color, placement, HUD text and observation follow from the file. Two limits:
+The size, color, placement, HUD text and observation follow from the file. A block that `connects`
+changes to `BuildSystem.LINKED_COLOR` while it is linked to a cube. Two limits:
 
 - **Heights are multiples of 0.1 m.** A block that `connects` must be exactly 0.1 m high, because
   `Board` compares only the bottoms of neighbors.

@@ -5,6 +5,7 @@ extends SceneTree
 ## godot --headless --path . --script res://games/bridge/tests/test_player.gd
 
 const EnvScript := preload("res://games/bridge/environment.gd")
+const Board := preload("res://games/bridge/board.gd")
 const BuildSystem := preload("res://games/bridge/build_system.gd")
 
 var _checks := 0
@@ -69,6 +70,8 @@ func _run() -> void:
 	bs.move_cursor(Vector3i(1, 0, 0))
 	_check(bs.cursor_cell(), Vector3i(0, c.y, c.z), "and back")
 
+	_check_linked_color(bs)
+
 	_check(_make_env(1).has_node("HUD"), false, "only the first environment has a HUD")
 	print("%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -93,6 +96,44 @@ func _check_wait_for_stable_blocks(bs: Node) -> void:
 	_check(bs.can_place(), false, "a moving block forbids placing again")
 	body.linear_velocity = Vector3.ZERO
 	bs._physics_process(BuildSystem.SETTLE_TIME)
+
+## Builds a row of plates level with the cubes, from the blue cube on.
+func _check_linked_color(bs: Node) -> void:
+	bs.rl_reset()
+	var first: Vector3i = bs.board.blue_cell + Vector3i(1, 0, 0)
+	var second := first + Vector3i(1, 0, 0)
+	var plate_color: Color = BuildSystem.BLOCKS[0].color
+	_place_level_with_cubes(bs, second)
+	_check(_color_of_uppermost(bs, second), plate_color, "a plate without a link keeps its color")
+	_place_level_with_cubes(bs, first)
+	_check(_color_of_uppermost(bs, first), BuildSystem.LINKED_COLOR, "a plate linked to a cube changes color")
+	_check(_color_of_uppermost(bs, second), BuildSystem.LINKED_COLOR, "and so does the plate it links")
+	for i in Board.MAX_RISE + 1:
+		_place(bs, first, 0)
+	_check(_color_of_uppermost(bs, second), plate_color, "a plate that is cut off gets its color back")
+
+## Stacks supports up to the deck and puts a plate on them.
+func _place_level_with_cubes(bs: Node, cell: Vector3i) -> void:
+	while bs.board.landing_spot(cell).y < cell.y * Board.LEVELS_PER_METER:
+		_place(bs, cell, 1)
+	_place(bs, cell, 0)
+
+func _place(bs: Node, cell: Vector3i, type: int) -> void:
+	bs.move_cursor(cell - bs.cursor_cell())
+	while bs.current_block_type() != type:
+		bs.toggle_type()
+	bs._physics_process(BuildSystem.SETTLE_TIME)
+	bs.place()
+
+func _color_of_uppermost(bs: Node, cell: Vector3i) -> Color:
+	var color := Color.BLACK
+	var top := -1
+	for b in bs._blocks:
+		var spot: Vector3i = b["cell"]
+		if spot.x == cell.x and spot.z == cell.z and spot.y > top:
+			top = spot.y
+			color = b["node"].get_child(0).material_override.albedo_color
+	return color
 
 ## Make the terrain flat, with the deck two levels above it and the cubes away from
 ## the edge, so that the checks don't depend on the random map.

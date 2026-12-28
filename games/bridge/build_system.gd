@@ -31,6 +31,10 @@ const STABLE_TIME := 10.0     # must stay connected + still this long to win
 ## at speed 0, so a check of the speed alone would pass at once.
 const SETTLE_TIME := 0.25
 
+## Color of the plates that a chain links to a cube: the same plates that the observation
+## marks as LINKED. All other blocks have the color of their BlockSpec.
+const LINKED_COLOR := Color(0.1, 0.85, 0.95)
+
 var _cursor := Vector3i.ZERO
 var _current := 0          # see current_block_type()
 var _state: int = GameState.BUILDING
@@ -65,12 +69,21 @@ func place() -> void:
 	add_child(body)
 
 	_blocks.append({"node": body, "spawn": pos, "cell": spot})
+	_color_blocks()
 	_settle_timer = 0.0
 	changed.emit()
 
 ## True when a block is left and all placed blocks have been still for SETTLE_TIME.
 func can_place() -> bool:
 	return board.blocks_left() > 0 and (_blocks.is_empty() or _settle_timer >= SETTLE_TIME)
+
+## Goes through all blocks, because a new plate can link or cut off many others.
+func _color_blocks() -> void:
+	var linked := board.linked_plates()
+	for b in _blocks:
+		var mesh: MeshInstance3D = b["node"].get_child(0)
+		(mesh.material_override as StandardMaterial3D).albedo_color = \
+			LINKED_COLOR if linked.has(b["cell"]) else board.blocks[b["cell"]].color
 
 ## Center of a block that stands at a spot of the board.
 func _world_pos(spot: Vector3i, spec: BlockSpec) -> Vector3:
